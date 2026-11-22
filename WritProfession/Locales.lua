@@ -263,6 +263,32 @@ for key, value in pairs(deliveryUI[locale] or deliveryUI.enUS) do
     addon.uiText[key] = value
 end
 
+local writItemUI = {
+    enUS = {
+        requiredFor = "Turn-in item for %s",
+        active = "Quest accepted • ",
+        writName = "Craftsman's Writ — %s",
+        sellMessage = "Sell %s? This stack contains a turn-in item for:\n\n%s",
+        sell = "Sell anyway",
+        changed = "Sale canceled. The item, stack, or merchant changed.",
+        postMessage = "Post %s on the Auction House? This is a turn-in item for:\n\n%s",
+        post = "Post anyway",
+        postChanged = "Posting canceled. The selected item or auction terms changed.",
+    },
+    ptBR = {
+        requiredFor = "Item de entrega para %s",
+        active = "Missão aceita • ",
+        writName = "Escritura do Artífice — %s",
+        sellMessage = "Vender %s? A pilha contém um item de entrega para:\n\n%s",
+        sell = "Vender mesmo assim",
+        changed = "Venda cancelada. O item, a pilha ou o comerciante mudou.",
+        postMessage = "Anunciar %s na Casa de Leilões? É um item de entrega para:\n\n%s",
+        post = "Anunciar mesmo assim",
+        postChanged = "Anúncio cancelado. O item selecionado ou as condições mudaram.",
+    },
+}
+addon.writItemText = writItemUI[locale] or writItemUI.enUS
+
 local reputationLabels = {
     enUS = "Reputation",
     enGB = "Reputation",

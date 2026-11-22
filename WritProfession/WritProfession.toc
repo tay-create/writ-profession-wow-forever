@@ -12,6 +12,9 @@ RecipeData.lua
 DeliveryData.lua
 CrateData.lua
 Locales.lua
+WritItems.lua
 Core.lua
+MerchantProtection.lua
+AuctionProtection.lua
 AuctionTab.lua
 AuctionTab.xml

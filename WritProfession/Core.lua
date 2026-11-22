@@ -38,6 +38,11 @@ local function showProfession(tooltip, itemID)
     if not tooltip or not tooltip.AddLine then
         return
     end
+    if tooltip.IsForbidden and tooltip:IsForbidden() then
+        return
+    end
+
+    addon.AddWritItemTooltip(tooltip, itemID)
 
     local professions = addon.writs[itemID]
     if professions then
@@ -128,8 +133,9 @@ end
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
     and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-        if data and data.id then
-            showProfession(tooltip, data.id)
+        local itemID = data and data.id
+        if not (issecretvalue and issecretvalue(itemID)) and type(itemID) == "number" then
+            showProfession(tooltip, itemID)
         end
     end)
 end
