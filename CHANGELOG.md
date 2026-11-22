@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4 - 2026-11-22
+
+- Shows the matching Craftsman's Writs on crafted delivery items and highlights quests already accepted by the character.
+- Asks before selling a delivery item for an active writ by right-clicking it in the default bags, Bagnon or EllesmereUIBags.
+- Asks before posting a delivery item for an active writ through the default Auction House or Auctionator.
+- Completes the crafted item IDs used to identify deliveries for all 150 writs.
+
 ## 1.1.3 - 2026-11-16
 
 - Adds individual crate checkboxes. Searching selected entries now includes each selected crate and all materials needed to fill it, with duplicate search terms removed.

@@ -1,10 +1,12 @@
 # Writ Profession
 
-World of Warcraft: Forever addon that identifies the profession, required crafted item, crafting skill, recipe and reputation associated with each **Craftsman's Writ**. It also catalogues **30 Waylaid Crates**. With Auctionator enabled, it adds separate **Escrituras / Writs** and **Caixotes / Crates** tabs inside the Auction House.
+World of Warcraft: Forever addon that identifies the profession, required crafted item, crafting skill, recipe and reputation associated with each **Craftsman's Writ**. It also catalogues **30 Waylaid Crates**. With Auctionator enabled, it adds the **Writ Prof** tab to the Auction House with sections for writs and crates.
 
 ## Current version
 
-**1.1.3 Build** for Forever 1.60.1, interface **16001**. The data includes **150** writ IDs across Alchemy, Blacksmithing, Engineering, Leatherworking and Tailoring, plus **30** Waylaid Crate IDs across seven material categories and four tiers. Two writs belong to two professions. The AddOns list displays the addon's own icon.
+**1.1.4 Build** for Forever 1.60.1, interface **16001**. The data includes **150** writ IDs across Alchemy, Blacksmithing, Engineering, Leatherworking and Tailoring, plus **30** Waylaid Crate IDs across seven material categories and four tiers. Two writs belong to two professions. The AddOns list displays the addon's own icon.
+
+Crafted delivery item tooltips name the matching writs and mark quests you've accepted. For an active writ, Writ Profession asks for confirmation before a right-click sale through the default bags, Bagnon or EllesmereUIBags, and before posting from the default Auction House or Auctionator.
 
 The writ tooltip shows the required item, recipe, crafting skill and broad recipe acquisition method (trainer, vendor, world loot, quest, dungeon or crafted recipe). Verified NPC names are displayed where available. Many recipe sources do not have an individually verified NPC or drop location and are described by source type, with unknown origins marked clearly. Some skills show the yellow-skill threshold as an estimate, rather than the minimum required skill.
 
