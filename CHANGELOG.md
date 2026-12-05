@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5.2 - 2026-12-05
+
+- Fixes the region filter's `+` and `-` buttons being hidden behind the region dropdown on the Auction House tab. Region fields now step past the full dropdown frame and the buttons draw above it.
+
 ## 1.1.5.1 - 2026-12-05
 
 - Confirms nine more writ turn-in destinations, raising coverage from 139 to 148 of the 150 writs. Only Tranquil Mechanical Yeti and Cenarion Herb Bag remain unconfirmed.

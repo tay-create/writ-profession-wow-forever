@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Writ Profession
 ## Notes: Tracks Craftsman's Writs and Waylaid Crate rewards in Auctionator.
-## Version: 1.1.5.1
+## Version: 1.1.5.2
 ## Author: tay-create
 ## IconTexture: Interface\AddOns\WritProfession\Icon
 ## OptionalDeps: Auctionator

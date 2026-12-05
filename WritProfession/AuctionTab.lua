@@ -205,12 +205,12 @@ end
 
 local function getAddonVersion()
     if C_AddOns and C_AddOns.GetAddOnMetadata then
-        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5.1"
+        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5.2"
     end
     if GetAddOnMetadata then
-        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5.1"
+        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5.2"
     end
-    return "1.1.5.1"
+    return "1.1.5.2"
 end
 
 local function createRow(parent, frame)
@@ -530,7 +530,11 @@ function WritProfessionAuctionTabMixin:OnLoad()
     end
 
     local regionSlotsPerRow = 2
-    local regionSlotStepX = 154
+    -- UIDropDownMenu_SetWidth makes the whole dropdown frame 45px wider than
+    -- the requested width. Step past that frame so slots and the +/- buttons
+    -- never sit underneath the dropdown art.
+    local regionDropdownFrameWidth = 150 + 45
+    local regionSlotStepX = regionDropdownFrameWidth + 20
     local regionSlotStepY = 36
 
     local function layoutRegionSlots(showSlots)
@@ -546,7 +550,7 @@ function WritProfessionAuctionTabMixin:OnLoad()
         local lastIndex = math.max(#self.regionSlots, 1) - 1
         local lastColumn = lastIndex % regionSlotsPerRow
         local lastRow = math.floor(lastIndex / regionSlotsPerRow)
-        local buttonsX = 201 + lastColumn * regionSlotStepX + regionSlotStepX
+        local buttonsX = 201 + lastColumn * regionSlotStepX + regionDropdownFrameWidth + 15
         local buttonsY = -157 - lastRow * regionSlotStepY
 
         self.addRegionButton:ClearAllPoints()
@@ -593,8 +597,13 @@ function WritProfessionAuctionTabMixin:OnLoad()
         "TOPLEFT", "TOPLEFT", 17, -137)
     setReadableText(self.regionLabel, 0.91, 0.78, 0.47)
 
+    -- Create the first dropdown before the buttons so the buttons always draw
+    -- above it, even when the dropdown frame is wider than its visible art.
+    addRegionSlot()
+
     self.addRegionButton = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
     self.addRegionButton:SetSize(25, 22)
+    self.addRegionButton:SetFrameLevel(self:GetFrameLevel() + 2)
     self.addRegionButton:SetText("+")
     self.addRegionButton:SetScript("OnEnter", function(button)
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
@@ -612,6 +621,7 @@ function WritProfessionAuctionTabMixin:OnLoad()
 
     self.removeRegionButton = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
     self.removeRegionButton:SetSize(25, 22)
+    self.removeRegionButton:SetFrameLevel(self:GetFrameLevel() + 2)
     self.removeRegionButton:SetText("-")
     self.removeRegionButton:SetScript("OnEnter", function(button)
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
@@ -629,8 +639,6 @@ function WritProfessionAuctionTabMixin:OnLoad()
         updateFilterVisibility()
         self:UpdateItems(false)
     end)
-
-    addRegionSlot()
 
     self.categoryLabel = createText(self.mainPanel, "GameFontNormalSmall", ui.crateFilterType,
         "TOPLEFT", "TOPLEFT", 17, -101)

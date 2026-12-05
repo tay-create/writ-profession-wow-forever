@@ -4,7 +4,7 @@ World of Warcraft: Forever addon that identifies the profession, required crafte
 
 ## Current version
 
-**1.1.5.1 Build** for Forever 1.60.1, interface **16001**. The data includes **150** writ IDs across Alchemy, Blacksmithing, Engineering, Leatherworking and Tailoring, plus **30** Waylaid Crate IDs across seven material categories and four tiers. Two writs belong to two professions. The AddOns list displays the addon's own icon.
+**1.1.5.2 Build** for Forever 1.60.1, interface **16001**. The data includes **150** writ IDs across Alchemy, Blacksmithing, Engineering, Leatherworking and Tailoring, plus **30** Waylaid Crate IDs across seven material categories and four tiers. Two writs belong to two professions. The AddOns list displays the addon's own icon. The 1.1.5.2 hotfix keeps the 1.1.5.1 data and fixes the region `+`/`-` controls on the Auction House tab.
 
 Crafted delivery item tooltips name the matching writs and mark quests you've accepted. For an active writ, Writ Profession asks for confirmation before a right-click sale through the default bags, Bagnon or EllesmereUIBags, and before posting from the default Auction House or Auctionator.
 
