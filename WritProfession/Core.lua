@@ -146,6 +146,9 @@ local function showProfession(tooltip, itemID)
     end
 
     local crate = addon.cratesByID and addon.cratesByID[itemID]
+    if not crate and addon.sealedCratesByID then
+        crate = addon.sealedCratesByID[itemID]
+    end
     if crate then
         local ui = addon.uiText
         local moneyReward = crate.moneyCopper and getCoinTextureString(crate.moneyCopper)
@@ -161,6 +164,9 @@ local function showProfession(tooltip, itemID)
                 end
                 tooltip:AddLine(ui.crateMoneyColumn .. ": " .. moneyReward, 1, 1, 1)
             end
+        elseif crate.sealed then
+            tooltip:AddLine(" ")
+            tooltip:AddLine("|cffffd466" .. ui.crateReward .. ":|r " .. ui.crateUnknown)
         end
     end
 
@@ -218,7 +224,7 @@ updateNoticeFrame:SetScript("OnEvent", function(self)
     if not version and GetAddOnMetadata then
         version = GetAddOnMetadata("WritProfession", "Version")
     end
-    version = version or "1.1.5"
+    version = version or "1.1.5.1"
 
     if WritProfessionSettings.lastSeenChatVersion == version then
         return

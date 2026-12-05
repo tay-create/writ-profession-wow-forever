@@ -65,6 +65,23 @@ local function updateRegionChoices(continent)
         table.insert(regionChoices, zone)
     end
 end
+
+local function buildRegionSet(slots)
+    local set = {}
+    for _, slot in ipairs(slots or {}) do
+        if slot.value and slot.value ~= "all" then
+            set[slot.value] = true
+        end
+    end
+    return set
+end
+
+local function zoneMatchesRegions(zone, regionSet)
+    if not next(regionSet) then
+        return true
+    end
+    return zone ~= nil and regionSet[zone] == true
+end
 local categoryLabels = {
     all = ui.crateTypeAll,
     herbs = ui.crateTypeHerbs,
@@ -188,12 +205,12 @@ end
 
 local function getAddonVersion()
     if C_AddOns and C_AddOns.GetAddOnMetadata then
-        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5"
+        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5.1"
     end
     if GetAddOnMetadata then
-        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5"
+        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5.1"
     end
-    return "1.1.5"
+    return "1.1.5.1"
 end
 
 local function createRow(parent, frame)
@@ -363,7 +380,7 @@ function WritProfessionAuctionTabMixin:OnLoad()
     self.reputationFilter = 0
     self.skillFilter = 0
     self.continentFilter = "all"
-    self.regionFilter = "all"
+    self.regionSlots = {}
     self.category = "all"
     self.tier = "all"
     self.moneyFilter = "all"
@@ -505,15 +522,68 @@ function WritProfessionAuctionTabMixin:OnLoad()
         "TOPLEFT", "TOPLEFT", 367, -65)
     setReadableText(self.continentLabel, 0.91, 0.78, 0.47)
 
+    local function clearWritSelection()
+        if next(self.selectedIDs) then
+            self.selectedIDs = {}
+            self:UpdateSelectionState()
+        end
+    end
+
+    local regionSlotsPerRow = 2
+    local regionSlotStepX = 154
+    local regionSlotStepY = 36
+
+    local function layoutRegionSlots(showSlots)
+        for index, slot in ipairs(self.regionSlots) do
+            local column = (index - 1) % regionSlotsPerRow
+            local row = math.floor((index - 1) / regionSlotsPerRow)
+            slot.dropdown:ClearAllPoints()
+            slot.dropdown:SetPoint("TOPLEFT", self, "TOPLEFT",
+                201 + column * regionSlotStepX, -155 - row * regionSlotStepY)
+            slot.dropdown:SetShown(showSlots)
+        end
+
+        local lastIndex = math.max(#self.regionSlots, 1) - 1
+        local lastColumn = lastIndex % regionSlotsPerRow
+        local lastRow = math.floor(lastIndex / regionSlotsPerRow)
+        local buttonsX = 201 + lastColumn * regionSlotStepX + regionSlotStepX
+        local buttonsY = -157 - lastRow * regionSlotStepY
+
+        self.addRegionButton:ClearAllPoints()
+        self.addRegionButton:SetPoint("TOPLEFT", self, "TOPLEFT", buttonsX, buttonsY)
+        self.addRegionButton:SetShown(showSlots)
+        self.removeRegionButton:ClearAllPoints()
+        self.removeRegionButton:SetPoint("TOPLEFT", self, "TOPLEFT", buttonsX + 30, buttonsY)
+        self.removeRegionButton:SetShown(showSlots and #self.regionSlots > 1)
+    end
+
+    local function addRegionSlot()
+        local slot = { value = "all" }
+        slot.dropdown = createFilterDropdown(self, regionChoices,
+            function() return slot.value end,
+            function(value) return value == "all" and ui.regionAll or value end,
+            function(value)
+                slot.value = value
+                clearWritSelection()
+                self:UpdateItems(false)
+            end, 150)
+        slot.dropdown:SetPoint("TOPLEFT", self, "TOPLEFT", 201, -155)
+        self.regionSlots[#self.regionSlots + 1] = slot
+        return slot
+    end
+
     self.continentDropdown = createFilterDropdown(self, continentChoices,
         function() return self.continentFilter end,
         function(value) return value == "all" and ui.all or continentLabels[value] end,
         function(value)
             self.continentFilter = value
-            self.regionFilter = "all"
             updateRegionChoices(value)
-            UIDropDownMenu_SetSelectedValue(self.regionDropdown, "all")
-            UIDropDownMenu_SetText(self.regionDropdown, ui.regionAll)
+            for _, slot in ipairs(self.regionSlots) do
+                slot.value = "all"
+                UIDropDownMenu_SetSelectedValue(slot.dropdown, "all")
+                UIDropDownMenu_SetText(slot.dropdown, ui.regionAll)
+            end
+            clearWritSelection()
             updateFilterVisibility()
             self:UpdateItems(false)
         end, 125)
@@ -522,14 +592,45 @@ function WritProfessionAuctionTabMixin:OnLoad()
     self.regionLabel = createText(self.mainPanel, "GameFontNormalSmall", ui.regionFilter,
         "TOPLEFT", "TOPLEFT", 17, -137)
     setReadableText(self.regionLabel, 0.91, 0.78, 0.47)
-    self.regionDropdown = createFilterDropdown(self, regionChoices,
-        function() return self.regionFilter end,
-        function(value) return value == "all" and ui.regionAll or value end,
-        function(value)
-            self.regionFilter = value
-            self:UpdateItems(false)
-        end, 180)
-    self.regionDropdown:SetPoint("TOPLEFT", self, "TOPLEFT", 201, -155)
+
+    self.addRegionButton = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+    self.addRegionButton:SetSize(25, 22)
+    self.addRegionButton:SetText("+")
+    self.addRegionButton:SetScript("OnEnter", function(button)
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ui.addRegion, 1, 0.82, 0)
+    end)
+    self.addRegionButton:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    self.addRegionButton:SetScript("OnClick", function()
+        addRegionSlot()
+        clearWritSelection()
+        updateFilterVisibility()
+        self:UpdateItems(false)
+    end)
+
+    self.removeRegionButton = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+    self.removeRegionButton:SetSize(25, 22)
+    self.removeRegionButton:SetText("-")
+    self.removeRegionButton:SetScript("OnEnter", function(button)
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ui.removeRegion, 1, 0.82, 0)
+    end)
+    self.removeRegionButton:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    self.removeRegionButton:SetScript("OnClick", function()
+        local slot = table.remove(self.regionSlots)
+        if slot then
+            slot.dropdown:Hide()
+        end
+        clearWritSelection()
+        updateFilterVisibility()
+        self:UpdateItems(false)
+    end)
+
+    addRegionSlot()
 
     self.categoryLabel = createText(self.mainPanel, "GameFontNormalSmall", ui.crateFilterType,
         "TOPLEFT", "TOPLEFT", 17, -101)
@@ -579,7 +680,10 @@ function WritProfessionAuctionTabMixin:OnLoad()
 
         local showRegionFilter = showWritFilters and self.continentFilter ~= "all"
         self.regionLabel:SetShown(showRegionFilter)
-        self.regionDropdown:SetShown(showRegionFilter)
+
+        local regionRows = math.max(1, math.ceil(#self.regionSlots / regionSlotsPerRow))
+        local regionExtraHeight = showRegionFilter and (regionRows - 1) * regionSlotStepY or 0
+        layoutRegionSlots(showRegionFilter)
 
         local showCrateFilters = self.showCrates
         self.categoryLabel:SetShown(showCrateFilters)
@@ -589,8 +693,8 @@ function WritProfessionAuctionTabMixin:OnLoad()
         self.moneyLabel:SetShown(showCrateFilters)
         self.moneyDropdown:SetShown(showCrateFilters)
 
-        local controlsY = showRegionFilter and -181 or -145
-        local controlsLabelY = showRegionFilter and -177 or -141
+        local controlsY = (showRegionFilter and -181 or -145) - regionExtraHeight
+        local controlsLabelY = (showRegionFilter and -177 or -141) - regionExtraHeight
         self.selectVisible:ClearAllPoints()
         self.selectVisible:SetPoint("TOPLEFT", self, "TOPLEFT", 214, controlsY)
         self.selectVisibleLabel:ClearAllPoints()
@@ -604,12 +708,12 @@ function WritProfessionAuctionTabMixin:OnLoad()
         self.showCratesLabel:ClearAllPoints()
         self.showCratesLabel:SetPoint("TOPLEFT", self.mainPanel, "TOPLEFT", 338, controlsLabelY)
 
-        local dividerY = showRegionFilter and -207 or -171
+        local dividerY = (showRegionFilter and -207 or -171) - regionExtraHeight
         self.filterDivider:ClearAllPoints()
         self.filterDivider:SetPoint("TOPLEFT", self.mainPanel, "TOPLEFT", 12, dividerY)
         self.filterDivider:SetPoint("TOPRIGHT", self.mainPanel, "TOPRIGHT", -12, dividerY)
         self.list:ClearAllPoints()
-        self.list:SetPoint("TOPLEFT", self, "TOPLEFT", 213, showRegionFilter and -214 or -178)
+        self.list:SetPoint("TOPLEFT", self, "TOPLEFT", 213, (showRegionFilter and -214 or -178) - regionExtraHeight)
         self.list:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -33, 68)
     end
 
@@ -791,6 +895,7 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
     local filtered = {}
     local filteredCrates = {}
     local loaded = 0
+    local regionSet = buildRegionSet(self.regionSlots)
 
     for _, itemID in ipairs(self.sortedIDs) do
         local recipe = addon.recipeData[itemID]
@@ -798,8 +903,7 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
         local matchesContinent = self.continentFilter == "all"
             or not (delivery and delivery.zone)
             or zoneContinents[delivery.zone] == self.continentFilter
-        local matchesRegion = self.regionFilter == "all"
-            or (delivery and delivery.zone == self.regionFilter)
+        local matchesRegion = zoneMatchesRegions(delivery and delivery.zone, regionSet)
         if belongsToProfession(itemID, self.profession)
             and matchesContinent
             and matchesRegion

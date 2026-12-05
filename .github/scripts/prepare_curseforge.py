@@ -41,8 +41,8 @@ def get_game_version_id(game_versions_file):
 
 
 def build_release(tag, source_root, game_versions_file, output_dir):
-    if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
-        raise ValueError('Tag must be a stable version such as v1.0.2')
+    if not re.fullmatch(r'v\d+\.\d+\.\d+(?:\.\d+)?', tag):
+        raise ValueError('Tag must be a stable version such as v1.0.2 or v1.1.5.1')
 
     version = tag[1:]
     addon_dir = source_root / 'WritProfession'

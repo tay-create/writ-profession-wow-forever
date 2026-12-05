@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5.1 - 2026-12-05
+
+- Confirms nine more writ turn-in destinations, raising coverage from 139 to 148 of the 150 writs. Only Tranquil Mechanical Yeti and Cenarion Herb Bag remain unconfirmed.
+- Adds hand-ins for Radiant Circlet, Darkrune Gauntlets, Huge Thorium Battleaxe, Arcanite Skeleton Key, Wicked Leather Pants, Gordok Ogre Suit, Volcanic Breastplate, Heavy Scorpid Helm and Wizardweave Turban across Azshara, Winterspring, Silithus, Western Plaguelands, Blasted Lands and Burning Steppes.
+- Adds multiple delivery-region filters for the selected continent. Use `+` to add another region and `-` to remove the last; changing the continent or any region clears selected writs.
+- Shows Favor and silver rewards on filled Sealed Crates. Common and uncommon values are confirmed, Artisan silver remains estimated and rare sealed crates show "Not confirmed".
+
 ## 1.1.5 - 2026-12-05
 
 - Fixes the Auctionator tab failing on newer Forever builds with "attempt to call a nil value" by reading item names and icons through `C_Item` instead of the removed `GetItemInfo` and `GetItemIcon` globals.

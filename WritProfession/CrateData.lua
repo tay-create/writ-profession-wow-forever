@@ -43,3 +43,29 @@ addon.cratesByID = {}
 for _, crate in ipairs(addon.crates) do
     addon.cratesByID[crate.itemID] = crate
 end
+
+-- A filled Waylaid Crate becomes a Sealed Crate with its own item ID. Common
+-- (white) and uncommon (green) sealed crates share the reward of their tier.
+-- Rare sealed crates are known, but their payout has not been confirmed.
+addon.sealedCrates = {
+    { itemID = 248765, tier = "apprentice", quality = "common", favor = 5, moneyCopper = 250 },
+    { itemID = 248766, tier = "journeyman", quality = "common", favor = 10, moneyCopper = 500 },
+    { itemID = 248767, tier = "expert", quality = "common", favor = 15, moneyCopper = 750 },
+    { itemID = 248768, tier = "artisan", quality = "common", favor = 20, moneyCopper = 1000, moneyEstimated = true },
+
+    { itemID = 248770, tier = "apprentice", quality = "uncommon", favor = 10, moneyCopper = 500 },
+    { itemID = 248771, tier = "journeyman", quality = "uncommon", favor = 20, moneyCopper = 1000 },
+    { itemID = 248772, tier = "expert", quality = "uncommon", favor = 30, moneyCopper = 1500 },
+    { itemID = 248773, tier = "artisan", quality = "uncommon", favor = 40, moneyCopper = 2000, moneyEstimated = true },
+
+    { itemID = 248775, tier = "apprentice", quality = "rare" },
+    { itemID = 248776, tier = "journeyman", quality = "rare" },
+    { itemID = 248777, tier = "expert", quality = "rare" },
+    { itemID = 248778, tier = "artisan", quality = "rare" },
+}
+
+addon.sealedCratesByID = {}
+for _, crate in ipairs(addon.sealedCrates) do
+    crate.sealed = true
+    addon.sealedCratesByID[crate.itemID] = crate
+end

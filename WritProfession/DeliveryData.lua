@@ -2,12 +2,14 @@
 -- Most NPCs and coordinates come from Forever XP quest-end entries (2026-11-13).
 -- The 2026-11-23 update cross-checks Forever XP against QuestieDB's Forever quest
 -- finishers and uses Icy Veins' Forever quest maps for additional deliveries.
--- User-confirmed Wowhead NPC links supply five additional turn-ins.
+-- The 2026-12-05 update adds nine destinations from Wowhead Forever quest and NPC
+-- pages, the Oracle News Network NPC tracker and Wowhead guide comments.
 -- Coordinates for Gilveradin Sunchaser and Atal'ai Exile come from
 -- QuestMaster's Classic-derived spawn records, pending in-game verification.
 -- Bor'dorc's Winterspring location (64.8, 33.2) was provided by the user.
--- Missing delivery details are intentionally omitted pending verification.
--- Quests 94223 and 94359 end at interactable world objects.
+-- Only quests 94342 (Tranquil Mechanical Yeti) and 94357 (Cenarion Herb Bag)
+-- still lack a confirmed delivery point.
+-- Quests 94223, 94345 and 94359 end at interactable world objects.
 local _, addon = ...
 
 addon.deliveryData = {
@@ -125,14 +127,14 @@ addon.deliveryData = {
     [264122] = { questID = 94322, npc = "Jarund Stoutstrider", zone = "Silithus", x = 82.0, y = 18.1 },
     [264123] = { questID = 94323, npc = "Kirala Fairgrass", zone = "Western Plaguelands", x = 59.6, y = 53.1 },
     [264124] = { questID = 94324, npc = "Bor'dorc", zone = "Winterspring", x = 64.8, y = 33.2 },
-    [264125] = { questID = 94325 },
+    [264125] = { questID = 94325, npc = "Rayan Dawnrisen", zone = "Azshara", x = 30.0, y = 40.2 },
     [264126] = { questID = 94326, npc = "Kum'isha the Collector", zone = "Blasted Lands", x = 52.0, y = 35.6 },
     [264127] = { questID = 94327, npc = "Ugkragg", zone = "Burning Steppes", x = 38.3, y = 35.6 },
     [264128] = { questID = 94328, npc = "Calliard", zone = "Deadwind Pass", x = 48.4, y = 68.7 },
     [264129] = { questID = 94329, npc = "Injured Soldier", zone = "Eastern Plaguelands", x = 62.9, y = 43.3 },
-    [264130] = { questID = 94330 },
-    [264131] = { questID = 94331 },
-    [264132] = { questID = 94332 },
+    [264130] = { questID = 94330, npc = "Earthcaller Franzahl", zone = "Winterspring", x = 54.0, y = 90.4 },
+    [264131] = { questID = 94331, npc = "Cenarion Hold Berserker", zone = "Silithus", x = 56.5, y = 36.3 },
+    [264132] = { questID = 94332, npc = "Suspicious Adventurer", zone = "Western Plaguelands", x = 65.7, y = 76.1 },
     [264133] = { questID = 94333, npc = "Xizzer Fizzbolt", zone = "Winterspring", x = 60.8, y = 38.6 },
     [264134] = { questID = 94334, npc = "Rayan Dawnrisen", zone = "Azshara", x = 30.0, y = 40.2 },
     [264135] = { questID = 94335, npc = "Kum'isha the Collector", zone = "Blasted Lands", x = 52.0, y = 35.6 },
@@ -143,16 +145,16 @@ addon.deliveryData = {
     [264140] = { questID = 94340, npc = "Khur Hornstriker", zone = "Silithus", x = 48.7, y = 37.0 },
     [264141] = { questID = 94341, npc = "Suspicious Adventurer", zone = "Western Plaguelands", x = 65.7, y = 76.1 },
     [264142] = { questID = 94342 },
-    [264143] = { questID = 94343 },
-    [264144] = { questID = 94344 },
-    [264145] = { questID = 94345 },
+    [264143] = { questID = 94343, npc = "Ziv'al", zone = "Azshara", x = 52.5, y = 22.0 },
+    [264144] = { questID = 94344, npc = "Kum'isha the Collector", zone = "Blasted Lands", x = 52.0, y = 35.6 },
+    [264145] = { questID = 94345, object = "Scorched Dwarf", zone = "Burning Steppes", x = 84.3, y = 26.8, alternateX = 84.6, alternateY = 26.5 },
     [264146] = { questID = 94346, npc = "Hastings", zone = "Deadwind Pass", x = 47.0, y = 75.3 },
     [264147] = { questID = 94347, npc = "Quartermaster Miranda Breechlock", zone = "Eastern Plaguelands", x = 71.8, y = 50.2 },
     [264148] = { questID = 94348, npc = "Earthcaller Franzahl", zone = "Winterspring", x = 54.0, y = 90.4 },
-    [264149] = { questID = 94349 },
+    [264149] = { questID = 94349, npc = "Zannok Hidepiercer", zone = "Silithus", x = 82.0, y = 17.7 },
     [264150] = { questID = 94350, npc = "Fallen Adventurer", zone = "Western Plaguelands", x = 38.2, y = 72.4 },
     [264151] = { questID = 94351, npc = "Blixxrak", zone = "Winterspring", x = 61.7, y = 37.8 },
-    [264152] = { questID = 94352 },
+    [264152] = { questID = 94352, npc = "Joy Ar'nareth", zone = "Azshara", x = 30.0, y = 40.1 },
     [264153] = { questID = 94353, npc = "Kum'isha the Collector", zone = "Blasted Lands", x = 52.0, y = 35.6 },
     [264154] = { questID = 94354, npc = "Gorzeeki Wildeyes", zone = "Burning Steppes", x = 12.4, y = 31.6 },
     [264155] = { questID = 94355, npc = "Hastings", zone = "Deadwind Pass", x = 47.0, y = 75.3 },
