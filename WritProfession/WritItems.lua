@@ -26,7 +26,7 @@ local function getWritName(writID)
     if title and title ~= "" then
         return title
     end
-    return C_Item.GetItemNameByID(writID) or ui.writName:format(addon.recipeData[writID].name)
+    return addon.GetItemName(writID) or ui.writName:format(addon.recipeData[writID].name)
 end
 
 function addon.HasActiveWritForItem(itemID)

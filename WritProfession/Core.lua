@@ -1,11 +1,73 @@
 local _, addon = ...
 
+-- The Forever client exposes item data only through C_Item; the old global
+-- GetItemInfo/GetItemIcon/GetCoinTextureString functions may be absent.
+local function getItemName(itemID)
+    if not itemID then
+        return nil
+    end
+    local name
+    if C_Item and C_Item.GetItemInfo then
+        local info = C_Item.GetItemInfo(itemID)
+        -- Newer builds return an ItemInfo table instead of the name first.
+        if type(info) == "table" then
+            name = info.name
+        else
+            name = info
+        end
+    end
+    if not name and C_Item and C_Item.GetItemNameByID then
+        name = C_Item.GetItemNameByID(itemID)
+    end
+    if not name and type(GetItemInfo) == "function" then
+        name = GetItemInfo(itemID)
+    end
+    return name
+end
+
+local function getItemIcon(itemID)
+    if not itemID then
+        return nil
+    end
+    if C_Item and C_Item.GetItemIconByID then
+        local icon = C_Item.GetItemIconByID(itemID)
+        if icon then
+            return icon
+        end
+    end
+    if C_Item and C_Item.GetItemInfoInstant then
+        local first, _, _, _, icon = C_Item.GetItemInfoInstant(itemID)
+        if type(first) == "table" then
+            icon = first.icon
+        end
+        if icon then
+            return icon
+        end
+    end
+    if type(GetItemIcon) == "function" then
+        return GetItemIcon(itemID)
+    end
+end
+
+local function getCoinTextureString(copper)
+    if not copper then
+        return nil
+    end
+    if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
+        return C_CurrencyInfo.GetCoinTextureString(copper)
+    end
+    if type(GetCoinTextureString) == "function" then
+        return GetCoinTextureString(copper)
+    end
+end
+
+addon.GetItemName = getItemName
+addon.GetItemIcon = getItemIcon
+addon.GetCoinTextureString = getCoinTextureString
+
 local function getCraftedItemName(recipe)
     if recipe.itemID then
-        local name = GetItemInfo(recipe.itemID)
-        if not name and C_Item and C_Item.GetItemNameByID then
-            name = C_Item.GetItemNameByID(recipe.itemID)
-        end
+        local name = getItemName(recipe.itemID)
         if name then
             return name
         end
@@ -72,10 +134,7 @@ local function showProfession(tooltip, itemID)
                 tooltip:AddLine("|cffffd466" .. ui.recipe .. ":|r " .. ui.trainer, 1, 1, 1)
                 tooltip:AddLine("|cffffd466" .. ui.recipeSource .. ":|r " .. ui.trainerSource, 1, 1, 1)
             else
-                local recipeName = recipe.recipeItemID and GetItemInfo(recipe.recipeItemID)
-                if not recipeName and recipe.recipeItemID and C_Item and C_Item.GetItemNameByID then
-                    recipeName = C_Item.GetItemNameByID(recipe.recipeItemID)
-                end
+                local recipeName = recipe.recipeItemID and getItemName(recipe.recipeItemID)
                 if not recipeName and recipe.recipeItemID and C_Item and C_Item.RequestLoadItemDataByID then
                     C_Item.RequestLoadItemDataByID(recipe.recipeItemID)
                 end
@@ -89,7 +148,7 @@ local function showProfession(tooltip, itemID)
     local crate = addon.cratesByID and addon.cratesByID[itemID]
     if crate then
         local ui = addon.uiText
-        local moneyReward = crate.moneyCopper and GetCoinTextureString and GetCoinTextureString(crate.moneyCopper)
+        local moneyReward = crate.moneyCopper and getCoinTextureString(crate.moneyCopper)
         if crate.favor or moneyReward then
             tooltip:AddLine(" ")
             tooltip:AddLine("|cffffd466" .. ui.crateReward .. ":|r")
@@ -118,6 +177,9 @@ local function showProfession(tooltip, itemID)
             local location = delivery.zone
             if delivery.x and delivery.y then
                 location = string.format("%s (%.1f, %.1f)", location, delivery.x, delivery.y)
+                if delivery.alternateX and delivery.alternateY then
+                    location = location .. string.format(" / (%.1f, %.1f)", delivery.alternateX, delivery.alternateY)
+                end
             end
             tooltip:AddLine("|cff8ed6ff" .. ui.deliveryLocation .. ":|r " .. location, 1, 1, 1)
         elseif not delivery.npc and not delivery.object then
@@ -139,3 +201,32 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
         end
     end)
 end
+
+local updateNoticeFrame = CreateFrame("Frame", nil, UIParent)
+updateNoticeFrame:RegisterEvent("PLAYER_LOGIN")
+updateNoticeFrame:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_LOGIN")
+
+    if type(WritProfessionSettings) ~= "table" then
+        WritProfessionSettings = {}
+    end
+
+    local version
+    if C_AddOns and C_AddOns.GetAddOnMetadata then
+        version = C_AddOns.GetAddOnMetadata("WritProfession", "Version")
+    end
+    if not version and GetAddOnMetadata then
+        version = GetAddOnMetadata("WritProfession", "Version")
+    end
+    version = version or "1.1.5"
+
+    if WritProfessionSettings.lastSeenChatVersion == version then
+        return
+    end
+
+    WritProfessionSettings.lastSeenChatVersion = version
+    local message = addon.uiText and addon.uiText.updateChatMessage
+    if message then
+        print("|cff33ff99Writ Profession:|r " .. message:format(version))
+    end
+end)

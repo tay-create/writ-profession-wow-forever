@@ -87,7 +87,7 @@ local function guard(button, readQuote)
         if not quote or not addon.HasActiveWritForItem(quote.itemID) then
             return post(self, ...)
         end
-        local name = quote.link or C_Item.GetItemNameByID(quote.itemID) or ("#" .. quote.itemID)
+        local name = quote.link or addon.GetItemName(quote.itemID) or ("#" .. quote.itemID)
         if quote.quantity then
             name = quote.quantity .. "× " .. name
         end

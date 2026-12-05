@@ -21,11 +21,15 @@ local zoneContinents = {
     ["Alterac Mountains"] = "easternKingdoms",
     ["Arathi Highlands"] = "easternKingdoms",
     Ashenvale = "kalimdor",
+    Azshara = "kalimdor",
     Badlands = "easternKingdoms",
+    ["Blasted Lands"] = "easternKingdoms",
+    ["Burning Steppes"] = "easternKingdoms",
     ["Deadwind Pass"] = "easternKingdoms",
     Desolace = "kalimdor",
     Duskwood = "easternKingdoms",
     ["Dustwallow Marsh"] = "kalimdor",
+    ["Eastern Plaguelands"] = "easternKingdoms",
     Felwood = "kalimdor",
     Feralas = "kalimdor",
     ["Hillsbrad Foothills"] = "easternKingdoms",
@@ -33,6 +37,7 @@ local zoneContinents = {
     ["Mount Hyjal"] = "kalimdor",
     Riverglades = "easternKingdoms",
     ["Searing Gorge"] = "easternKingdoms",
+    Silithus = "kalimdor",
     ["Stonetalon Mountains"] = "kalimdor",
     ["Stranglethorn Vale"] = "easternKingdoms",
     ["Swamp of Sorrows"] = "easternKingdoms",
@@ -40,6 +45,7 @@ local zoneContinents = {
     ["The Hinterlands"] = "easternKingdoms",
     ["Thousand Needles"] = "kalimdor",
     ["Un'Goro Crater"] = "kalimdor",
+    ["Western Plaguelands"] = "easternKingdoms",
     Wetlands = "easternKingdoms",
     Winterspring = "kalimdor",
 }
@@ -92,20 +98,11 @@ local professionIcons = {
 }
 
 local function getItemName(itemID)
-    local name = GetItemInfo(itemID)
-    if not name and C_Item and C_Item.GetItemNameByID then
-        name = C_Item.GetItemNameByID(itemID)
-    end
-    return name
+    return addon.GetItemName(itemID)
 end
 
 local function getItemIcon(itemID)
-    if C_Item and C_Item.GetItemIconByID then
-        return C_Item.GetItemIconByID(itemID)
-    end
-    if GetItemIcon then
-        return GetItemIcon(itemID)
-    end
+    return addon.GetItemIcon(itemID)
 end
 
 local function belongsToProfession(itemID, index)
@@ -191,12 +188,12 @@ end
 
 local function getAddonVersion()
     if C_AddOns and C_AddOns.GetAddOnMetadata then
-        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.4"
+        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5"
     end
     if GetAddOnMetadata then
-        return GetAddOnMetadata("WritProfession", "Version") or "1.1.4"
+        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5"
     end
-    return "1.1.4"
+    return "1.1.5"
 end
 
 local function createRow(parent, frame)
@@ -1000,7 +997,7 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
         row.name:SetText(getItemName(crate.itemID) or ui.crateLoading:format(crate.itemID))
         row.tier:SetText(tierLabels[crate.tier])
         row.favor:SetText(crate.favor and tostring(crate.favor) or ui.crateUnknown)
-        local moneyText = crate.moneyCopper and GetCoinTextureString and GetCoinTextureString(crate.moneyCopper)
+        local moneyText = crate.moneyCopper and addon.GetCoinTextureString(crate.moneyCopper)
         if moneyText and crate.moneyEstimated then
             moneyText = "~" .. moneyText
         end
@@ -1395,7 +1392,12 @@ function WritProfessionAuctionTabMixin:ReceiveEvent(eventName, results)
             available = rowData.entries and #rowData.entries > 0
             if rowData.itemString then
                 if C_Item and C_Item.GetItemInfoInstant then
-                    itemID = C_Item.GetItemInfoInstant(rowData.itemString)
+                    local instant = C_Item.GetItemInfoInstant(rowData.itemString)
+                    if type(instant) == "table" then
+                        itemID = instant.itemID
+                    elseif type(instant) == "number" then
+                        itemID = instant
+                    end
                 end
                 itemID = itemID or tonumber(rowData.itemString:match("item:(%d+)"))
             end

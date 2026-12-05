@@ -34,20 +34,11 @@ local tierLabels = {
 }
 
 local function getItemName(itemID)
-    local name = GetItemInfo(itemID)
-    if not name and C_Item and C_Item.GetItemNameByID then
-        name = C_Item.GetItemNameByID(itemID)
-    end
-    return name
+    return addon.GetItemName(itemID)
 end
 
 local function getItemIcon(itemID)
-    if C_Item and C_Item.GetItemIconByID then
-        return C_Item.GetItemIconByID(itemID)
-    end
-    if GetItemIcon then
-        return GetItemIcon(itemID)
-    end
+    return addon.GetItemIcon(itemID)
 end
 
 local function createText(parent, font, text, point, relativePoint, x, y)
@@ -383,7 +374,7 @@ function WritProfessionCrateTabMixin:UpdateItems(keepScroll)
         row.name:SetText(getItemName(crate.itemID) or ui.crateLoading:format(crate.itemID))
         row.tier:SetText(tierLabels[crate.tier])
         row.favor:SetText(crate.favor and tostring(crate.favor) or ui.crateUnknown)
-        local moneyText = crate.moneyCopper and GetCoinTextureString and GetCoinTextureString(crate.moneyCopper)
+        local moneyText = crate.moneyCopper and addon.GetCoinTextureString(crate.moneyCopper)
         if moneyText and crate.moneyEstimated then
             moneyText = "~" .. moneyText
         end

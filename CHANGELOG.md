@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5 - 2026-12-05
+
+- Fixes the Auctionator tab failing on newer Forever builds with "attempt to call a nil value" by reading item names and icons through `C_Item` instead of the removed `GetItemInfo` and `GetItemIcon` globals.
+- Restores the crate silver column and crate reward tooltips on those builds through `C_CurrencyInfo.GetCoinTextureString`.
+- Confirms 32 more writ turn-in destinations, raising coverage from 107 to 139 of the 150 writs, and shows both mapped positions for Goblin Jumper Cables XL.
+- Announces new versions once in chat and reminds players to open the Writ Prof tab for the update notes.
+
 ## 1.1.4 - 2026-11-22
 
 - Shows the matching Craftsman's Writs on crafted delivery items and highlights quests already accepted by the character.
