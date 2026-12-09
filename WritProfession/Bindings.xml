@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="WRITPROFESSION_TOGGLE" header="WRITPROFESSION" category="ADDONS">
+		WritProfessionToggle()
+	</Binding>
+</Bindings>

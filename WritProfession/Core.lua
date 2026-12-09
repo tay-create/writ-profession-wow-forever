@@ -96,11 +96,40 @@ local function getRecipeSource(recipe)
     return ui.unknown
 end
 
+local function tooltipHasWritSection(tooltip)
+    local name = tooltip.GetName and tooltip:GetName()
+    if not name or not tooltip.NumLines then
+        return false
+    end
+    local ui = addon.uiText
+    local labels = {
+        addon.professionLabel,
+        ui and ui.crateReward,
+        ui and ui.deliveryNPC,
+        ui and ui.deliveryObject,
+    }
+    for index = 1, (tooltip:NumLines() or 0) do
+        local line = _G[name .. "TextLeft" .. index]
+        local text = line and line.GetText and line:GetText()
+        if text then
+            for _, label in ipairs(labels) do
+                if label and text:find(label, 1, true) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
 local function showProfession(tooltip, itemID)
     if not tooltip or not tooltip.AddLine then
         return
     end
     if tooltip.IsForbidden and tooltip:IsForbidden() then
+        return
+    end
+    if tooltipHasWritSection(tooltip) then
         return
     end
 
@@ -117,6 +146,24 @@ local function showProfession(tooltip, itemID)
         local reputation = addon.GetWritReputation(itemID)
         if reputation then
             tooltip:AddLine("|cff66ccff" .. addon.reputationLabel .. ": +" .. reputation .. "|r")
+        end
+
+        if addon.IsWritCompleted(itemID) then
+            tooltip:AddLine("|cff55ff55" .. addon.uiText.writCompleted .. "|r")
+        else
+            tooltip:AddLine("|cffffd466" .. addon.uiText.writOneTime .. "|r")
+        end
+
+        local money = addon.GetWritMoney(itemID)
+        local moneyText = money and getCoinTextureString(money)
+        if moneyText then
+            tooltip:AddLine("|cffffd466" .. addon.uiText.writMoney .. ":|r "
+                .. addon.uiText.writUpTo:format(moneyText), 1, 1, 1)
+        end
+
+        local requiredLevel = addon.GetWritRequiredLevel(itemID)
+        if requiredLevel and requiredLevel > 10 then
+            tooltip:AddLine("|cffffd466" .. addon.uiText.writLevel:format(requiredLevel) .. "|r")
         end
 
         local recipe = addon.recipeData[itemID]
@@ -152,21 +199,37 @@ local function showProfession(tooltip, itemID)
     if crate then
         local ui = addon.uiText
         local moneyReward = crate.moneyCopper and getCoinTextureString(crate.moneyCopper)
-        if crate.favor or moneyReward then
-            tooltip:AddLine(" ")
-            tooltip:AddLine("|cffffd466" .. ui.crateReward .. ":|r")
-            if crate.favor then
-                tooltip:AddLine(ui.crateFavorShort .. ": " .. crate.favor, 1, 1, 1)
+        local tierNames = addon.crateTierNames
+        if not tierNames then
+            tierNames = {
+                apprentice = ui.crateTierApprentice,
+                journeyman = ui.crateTierJourneyman,
+                expert = ui.crateTierExpert,
+                artisan = ui.crateTierArtisan,
+            }
+            addon.crateTierNames = tierNames
+        end
+        local tierName = tierNames[crate.tier]
+        tooltip:AddLine(" ")
+        tooltip:AddLine("|cffffd466" .. ui.crateReward .. ":|r")
+        if crate.favor then
+            tooltip:AddLine(ui.crateFavorShort .. ": |cff55ff55" .. tostring(crate.favor) .. "|r", 1, 1, 1)
+        else
+            tooltip:AddLine(ui.crateFavorShort .. ": " .. ui.crateUnknown, 1, 1, 1)
+        end
+        if moneyReward then
+            if crate.moneyEstimated then
+                moneyReward = "~" .. moneyReward .. " (" .. ui.crateEstimated .. ")"
             end
-            if moneyReward then
-                if crate.moneyEstimated then
-                    moneyReward = "~" .. moneyReward .. " (" .. ui.crateEstimated .. ")"
-                end
-                tooltip:AddLine(ui.crateMoneyColumn .. ": " .. moneyReward, 1, 1, 1)
-            end
-        elseif crate.sealed then
-            tooltip:AddLine(" ")
-            tooltip:AddLine("|cffffd466" .. ui.crateReward .. ":|r " .. ui.crateUnknown)
+            tooltip:AddLine(ui.crateMoneyColumn .. ": " .. moneyReward, 1, 1, 1)
+        else
+            tooltip:AddLine(ui.crateMoneyColumn .. ": " .. ui.crateUnknown, 1, 1, 1)
+        end
+        if tierName then
+            tooltip:AddLine("|cff8ed6ff" .. ui.crateTierLabel .. ":|r " .. tierName, 1, 1, 1)
+        end
+        if crate.sealed then
+            tooltip:AddLine("|cff8ed6ff" .. ui.crateDeliver .. "|r", 1, 1, 1)
         end
     end
 
@@ -208,6 +271,53 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
     end)
 end
 
+-- Fallback for tooltips that never reach TooltipDataProcessor. Some bag and
+-- auction addons build their own tooltip; a script hook covers them.
+-- tooltipHasWritSection above stops the section from being added twice.
+-- On this client HookScript may reject OnTooltipSetItem, so every attempt is
+-- guarded and the load must never fail because of it.
+local function hookWritTooltip(tooltip)
+    if not tooltip or tooltip.writProfessionHooked then
+        return
+    end
+    tooltip.writProfessionHooked = true
+
+    local function scan(self)
+        local link
+        if self.GetItem then
+            local ok, _, itemLink = pcall(self.GetItem, self)
+            if ok then
+                link = itemLink
+            end
+        end
+        local itemID = link and tonumber(link:match("item:(%d+)"))
+        if itemID then
+            pcall(showProfession, self, itemID)
+        end
+    end
+
+    local hooked = pcall(tooltip.HookScript, tooltip, "OnTooltipSetItem", scan)
+    if not hooked then
+        pcall(tooltip.HookScript, tooltip, "OnShow", scan)
+    end
+end
+
+local function hookWritTooltips()
+    hookWritTooltip(GameTooltip)
+    hookWritTooltip(ItemRefTooltip)
+    hookWritTooltip(ShoppingTooltip1)
+    hookWritTooltip(ShoppingTooltip2)
+end
+
+pcall(hookWritTooltips)
+
+local tooltipHookFrame = CreateFrame("Frame", nil, UIParent)
+tooltipHookFrame:RegisterEvent("PLAYER_LOGIN")
+tooltipHookFrame:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_LOGIN")
+    pcall(hookWritTooltips)
+end)
+
 local updateNoticeFrame = CreateFrame("Frame", nil, UIParent)
 updateNoticeFrame:RegisterEvent("PLAYER_LOGIN")
 updateNoticeFrame:SetScript("OnEvent", function(self)
@@ -224,15 +334,48 @@ updateNoticeFrame:SetScript("OnEvent", function(self)
     if not version and GetAddOnMetadata then
         version = GetAddOnMetadata("WritProfession", "Version")
     end
-    version = version or "1.1.5.2"
+    version = version or "1.1.5.3"
 
-    if WritProfessionSettings.lastSeenChatVersion == version then
-        return
+    local ui = addon.uiText
+    if WritProfessionSettings.lastSeenChatVersion ~= version then
+        WritProfessionSettings.lastSeenChatVersion = version
+        local message = ui and ui.updateChatMessage
+        if message then
+            print("|cff33ff99Writ Profession:|r " .. message:format(version))
+        end
     end
 
-    WritProfessionSettings.lastSeenChatVersion = version
-    local message = addon.uiText and addon.uiText.updateChatMessage
-    if message then
-        print("|cff33ff99Writ Profession:|r " .. message:format(version))
+    -- Once per version, remind the player which slash command opens the addon.
+    -- /wp is taken by WaypointUI, so the short command is /writp.
+    if WritProfessionSettings.slashHintVersion ~= version then
+        WritProfessionSettings.slashHintVersion = version
+        if ui and ui.slashHint then
+            print("|cff33ff99Writ Profession:|r " .. ui.slashHint)
+        end
     end
 end)
+
+-- Diagnostic command. Registered early so it still works if a later file fails.
+local function printWritProfessionDebug()
+    local version
+    if C_AddOns and C_AddOns.GetAddOnMetadata then
+        version = C_AddOns.GetAddOnMetadata("WritProfession", "Version")
+    end
+    if not version and GetAddOnMetadata then
+        version = GetAddOnMetadata("WritProfession", "Version")
+    end
+    local mixin = WritProfessionAuctionTabMixin
+    print("|cff33ff99Writ Profession debug:|r v" .. tostring(version or "?"))
+    print("  locale=" .. tostring(GetLocale and GetLocale() or "?")
+        .. " slash=" .. tostring(SlashCmdList and SlashCmdList["WRITPROFESSION"] ~= nil)
+        .. " window=" .. tostring(addon.OpenStandalone ~= nil)
+        .. " mixin=" .. tostring(mixin ~= nil)
+        .. " setview=" .. tostring(mixin and mixin.SetView ~= nil))
+    print("  auctionator=" .. tostring(Auctionator ~= nil)
+        .. " auctionframe=" .. tostring(AuctionFrame ~= nil)
+        .. " tabframe=" .. tostring(_G.WritProfessionAuctionFrame ~= nil)
+        .. " questlog=" .. tostring(C_QuestLog ~= nil))
+end
+
+SLASH_WRITPROFDEBUG1 = "/writprofdebug"
+SlashCmdList["WRITPROFDEBUG"] = printWritProfessionDebug

@@ -1,6 +1,9 @@
 -- Waylaid Crate item data for WoW Forever client build 1.60.1.70888.
 -- Apprentice, Journeyman and Expert rewards are confirmed from live reports.
 -- Artisan Favor is confirmed as 20/40. Its 10s/20s silver payout is an estimate.
+-- December 8, 2026: the client fixed Wool Cloth, Silk Cloth, Mageweave Cloth,
+-- Runecloth and Golden Power Cores sealing at a lower tier. The material lists
+-- below already place each of them in the intended tier.
 local _, addon = ...
 
 addon.crates = {

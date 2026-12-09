@@ -56,7 +56,9 @@ function addon.AddWritItemTooltip(tooltip, itemID)
     tooltip:AddLine(" ")
     for _, writID in ipairs(writs) do
         local description = ui.requiredFor:format(getWritName(writID))
-        if isActive(writID) then
+        if addon.IsWritCompleted(writID) then
+            tooltip:AddLine(ui.completed .. description, 0.45, 0.95, 0.45, true)
+        elseif isActive(writID) then
             tooltip:AddLine(ui.active .. description, 1, 0.55, 0.25, true)
         else
             tooltip:AddLine(description, 1, 0.82, 0.4, true)

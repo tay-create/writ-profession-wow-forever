@@ -1,20 +1,139 @@
 -- Source: https://www.wowhead.com/forever/guide/professions/craftsmans-writs-overview-recipes-rewards
 -- Verified: 2026-11-11. 150 unique writ IDs; IDs are independent of client locale.
--- Profession indexes: 1 Alchemy, 2 Blacksmithing, 3 Engineering,
---                     4 Leatherworking, 5 Tailoring.
+-- Updated 2026-12-09 for the December 8 Forever hotfix: writs are now one-time
+-- quests and pay more reputation and coin. Profession indexes: 1 Alchemy,
+-- 2 Blacksmithing, 3 Engineering, 4 Leatherworking, 5 Tailoring.
 local _, addon = ...
 
--- Writ quest reputation, grouped by rank in the Forever item ID catalog.
--- Journeyman 264011-264055: 75, Expert 264056-264115: 125,
--- Artisan 264116-264160: 200.
-function addon.GetWritReputation(itemID)
-    if itemID >= 264011 and itemID <= 264055 then
-        return 75
-    elseif itemID >= 264056 and itemID <= 264115 then
-        return 125
-    elseif itemID >= 264116 and itemID <= 264160 then
-        return 200
+-- Writ rank data, grouped by rank in the Forever item ID catalog.
+-- The December 8 hotfix raised reputation and coin payouts and added character
+-- level requirements to Expert and Artisan writs.
+local writRanks = {
+    { first = 264011, last = 264055, tier = "journeyman", reputation = 175, moneyCopper = 10000, level = 10 },
+    { first = 264056, last = 264115, tier = "expert", reputation = 225, moneyCopper = 25000, level = 20 },
+    { first = 264116, last = 264160, tier = "artisan", reputation = 300, moneyCopper = 60000, level = 35 },
+}
+
+local function getWritRank(itemID)
+    if type(itemID) ~= "number" then
+        return nil
     end
+    for _, rank in ipairs(writRanks) do
+        if itemID >= rank.first and itemID <= rank.last then
+            return rank
+        end
+    end
+end
+
+function addon.GetWritReputation(itemID)
+    local rank = getWritRank(itemID)
+    return rank and rank.reputation
+end
+
+function addon.GetWritTier(itemID)
+    local rank = getWritRank(itemID)
+    return rank and rank.tier
+end
+
+function addon.GetWritMoney(itemID)
+    local rank = getWritRank(itemID)
+    return rank and rank.moneyCopper
+end
+
+function addon.GetWritRequiredLevel(itemID)
+    local rank = getWritRank(itemID)
+    return rank and rank.level
+end
+
+-- C_QuestLog is the modern API used by Forever. Older or alternate builds may
+-- only expose the global IsQuestFlaggedCompleted, so both are probed safely.
+-- GetQuestsCompleted is a third source, used when the flag APIs disagree.
+local completedQuests, completedQuestsAt
+local function scanCompletedQuests()
+    local now = GetTime and GetTime() or 0
+    if completedQuests and (now - (completedQuestsAt or 0)) < 3 then
+        return completedQuests
+    end
+    local list = {}
+    if type(GetQuestsCompleted) == "function" then
+        local ok = pcall(GetQuestsCompleted, list)
+        if not ok then
+            list = {}
+        end
+    end
+    completedQuests = list
+    completedQuestsAt = now
+    return completedQuests
+end
+
+function addon.IsQuestCompleted(questID)
+    if type(questID) ~= "number" then
+        return false
+    end
+    local completed
+    if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+        local ok, value = pcall(C_QuestLog.IsQuestFlaggedCompleted, questID)
+        if ok and not (issecretvalue and issecretvalue(value)) then
+            completed = value
+        end
+    end
+    if completed == nil and type(IsQuestFlaggedCompleted) == "function" then
+        local ok, value = pcall(IsQuestFlaggedCompleted, questID)
+        if ok and not (issecretvalue and issecretvalue(value)) then
+            completed = value
+        end
+    end
+    if completed == true then
+        return true
+    end
+    local scanned = scanCompletedQuests()
+    return scanned[questID] == true
+end
+
+function addon.IsWritCompleted(itemID)
+    local delivery = addon.deliveryData and addon.deliveryData[itemID]
+    return delivery ~= nil and addon.IsQuestCompleted(delivery.questID)
+end
+
+-- Per-character settings live inside the account-wide table, keyed by
+-- character and realm, so completion state stays independent per character.
+function addon.GetCharacterKey()
+    local name = UnitName and UnitName("player") or "?"
+    local realm = GetRealmName and GetRealmName() or "?"
+    return name .. "-" .. realm
+end
+
+function addon.GetCharacterSettings()
+    if type(WritProfessionSettings) ~= "table" then
+        WritProfessionSettings = {}
+    end
+    local characters = WritProfessionSettings.characters
+    if type(characters) ~= "table" then
+        characters = {}
+        WritProfessionSettings.characters = characters
+    end
+    local key = addon.GetCharacterKey()
+    local data = characters[key]
+    if type(data) ~= "table" then
+        data = {}
+        characters[key] = data
+    end
+    return data
+end
+
+-- Shipping Label (98247 Alliance / 98248 Horde) is sometimes not flagged as
+-- completed by the flag APIs on this client, so the guide also accepts a
+-- manual mark the player can toggle.
+function addon.IsShippingLabelCompleted()
+    if addon.IsQuestCompleted(98247) or addon.IsQuestCompleted(98248) then
+        return true
+    end
+    return addon.GetCharacterSettings().shippingLabelDone == true
+end
+
+function addon.SetShippingLabelCompleted(value)
+    local data = addon.GetCharacterSettings()
+    data.shippingLabelDone = value and true or nil
 end
 
 addon.writs = {

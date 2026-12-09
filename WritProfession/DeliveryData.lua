@@ -7,9 +7,15 @@
 -- Coordinates for Gilveradin Sunchaser and Atal'ai Exile come from
 -- QuestMaster's Classic-derived spawn records, pending in-game verification.
 -- Bor'dorc's Winterspring location (64.8, 33.2) was provided by the user.
--- Only quests 94342 (Tranquil Mechanical Yeti) and 94357 (Cenarion Herb Bag)
--- still lack a confirmed delivery point.
+-- The 2026-12-09 update adds the last two destinations: quest 94342 ends at
+-- Umi Rumplesnicker in Everlook, Winterspring, and quest 94357 ends at Noruu
+-- in Dae'gun, Mount Hyjal. Umi's coordinates are the classic Everlook spawn;
+-- Noruu's come from QuestieDB's Forever additions. Both end NPCs are confirmed
+-- by the Icy Veins Forever quest pages.
 -- Quests 94223, 94345 and 94359 end at interactable world objects.
+-- December 8, 2026: the client now marks the quest destination on the map even
+-- before the requested item is obtained. These coordinates remain for the tab
+-- tooltip and for characters that have not accepted the writ.
 local _, addon = ...
 
 addon.deliveryData = {
@@ -144,7 +150,7 @@ addon.deliveryData = {
     [264139] = { questID = 94339, npc = "Kaylaena Springwhisper", zone = "Mount Hyjal", x = 60.1, y = 61.2 },
     [264140] = { questID = 94340, npc = "Khur Hornstriker", zone = "Silithus", x = 48.7, y = 37.0 },
     [264141] = { questID = 94341, npc = "Suspicious Adventurer", zone = "Western Plaguelands", x = 65.7, y = 76.1 },
-    [264142] = { questID = 94342 },
+    [264142] = { questID = 94342, npc = "Umi Rumplesnicker", zone = "Winterspring", x = 60.9, y = 37.6 },
     [264143] = { questID = 94343, npc = "Ziv'al", zone = "Azshara", x = 52.5, y = 22.0 },
     [264144] = { questID = 94344, npc = "Kum'isha the Collector", zone = "Blasted Lands", x = 52.0, y = 35.6 },
     [264145] = { questID = 94345, object = "Scorched Dwarf", zone = "Burning Steppes", x = 84.3, y = 26.8, alternateX = 84.6, alternateY = 26.5 },
@@ -159,7 +165,7 @@ addon.deliveryData = {
     [264154] = { questID = 94354, npc = "Gorzeeki Wildeyes", zone = "Burning Steppes", x = 12.4, y = 31.6 },
     [264155] = { questID = 94355, npc = "Hastings", zone = "Deadwind Pass", x = 47.0, y = 75.3 },
     [264156] = { questID = 94356, npc = "Egan", zone = "Eastern Plaguelands", x = 11.4, y = 26.5 },
-    [264157] = { questID = 94357 },
+    [264157] = { questID = 94357, npc = "Noruu", zone = "Mount Hyjal", x = 69.0, y = 50.6 },
     [264158] = { questID = 94358, npc = "Hermit Ortell", zone = "Silithus", x = 67.2, y = 69.8 },
     [264159] = { questID = 94359, object = "An Old Tombstone", zone = "Western Plaguelands", x = 49.9, y = 77.5 },
     [264160] = { questID = 94360, npc = "Zelizax", zone = "Winterspring", x = 57.6, y = 88.1 },

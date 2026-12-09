@@ -6,7 +6,7 @@ local ui = addon.uiText
 local rowHeight = 33
 local crateRowHeight = 36
 local sectionHeaderHeight = 24
-local reputationChoices = { 0, 75, 125, 200 }
+local reputationChoices = { 0, 175, 225, 300 }
 local skillChoices = { 0, 75, 150, 225, 300 }
 local continentChoices = { "all", "kalimdor", "easternKingdoms" }
 local regionChoices = { "all" }
@@ -122,6 +122,24 @@ local function getItemIcon(itemID)
     return addon.GetItemIcon(itemID)
 end
 
+local function countSealedCrates()
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then
+        return nil
+    end
+    local total = 0
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        local slots = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, slots do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            local itemID = info and info.itemID
+            if itemID and not (issecretvalue and issecretvalue(itemID)) and addon.sealedCratesByID[itemID] then
+                total = total + (info.stackCount or 1)
+            end
+        end
+    end
+    return total
+end
+
 local function belongsToProfession(itemID, index)
     if index == 0 then
         return true
@@ -205,12 +223,12 @@ end
 
 local function getAddonVersion()
     if C_AddOns and C_AddOns.GetAddOnMetadata then
-        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5.2"
+        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5.3"
     end
     if GetAddOnMetadata then
-        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5.2"
+        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5.3"
     end
-    return "1.1.5.2"
+    return "1.1.5.3"
 end
 
 local function createRow(parent, frame)
@@ -246,6 +264,12 @@ local function createRow(parent, frame)
     row.iconBorder:SetSize(33, 33)
     row.iconBorder:SetPoint("CENTER", row.icon, "CENTER", 0, 0)
     row.iconBorder:SetVertexColor(0.85, 0.68, 0.40)
+    row.completedMark = row:CreateTexture(nil, "OVERLAY")
+    row.completedMark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    row.completedMark:SetSize(16, 16)
+    row.completedMark:SetPoint("TOPRIGHT", row.icon, "TOPRIGHT", 5, 5)
+    row.completedMark:SetVertexColor(0.35, 1, 0.35)
+    row.completedMark:Hide()
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.name:SetPoint("LEFT", row.icon, "RIGHT", 10, 0)
     row.name:SetPoint("RIGHT", row, "RIGHT", -217, 0)
@@ -288,9 +312,16 @@ local function createRow(parent, frame)
     row:SetScript("OnClick", function(button, mouseButton)
         if mouseButton == "RightButton" then
             frame:SearchRecipe(button.itemID)
-        else
-            frame:SearchItems({ button.itemID })
+            return
         end
+        -- Left click does the same as checking the box and pressing Search:
+        -- it selects the writ and searches every selected writ.
+        frame.selectedIDs[button.itemID] = true
+        if button.checkbox then
+            button.checkbox:SetChecked(true)
+        end
+        frame:UpdateSelectionState()
+        frame:SearchSelected()
     end)
     return row
 end
@@ -384,12 +415,15 @@ function WritProfessionAuctionTabMixin:OnLoad()
     self.category = "all"
     self.tier = "all"
     self.moneyFilter = "all"
+    self.hideCompleted = false
     self.showWrits = true
     self.showCrates = true
     self.sortedIDs = {}
     self.sortedCrates = {}
     self.selectedIDs = {}
     self.selectedCrateIDs = {}
+    self.completedIDs = {}
+    self.completedCount = 0
     self.rows = {}
     self.zoneSectionHeaders = {}
     self.crateRows = {}
@@ -471,6 +505,14 @@ function WritProfessionAuctionTabMixin:OnLoad()
     self.newsButton:SetText(ui.newsButton)
     self.newsButton:SetScript("OnClick", function()
         self:ShowPatchNotes()
+    end)
+
+    self.supplyButton = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+    self.supplyButton:SetSize(170, 28)
+    self.supplyButton:SetPoint("TOPLEFT", self, "TOPLEFT", 15, -347)
+    self.supplyButton:SetText(ui.supplyButton)
+    self.supplyButton:SetScript("OnClick", function()
+        self:ShowSupplyQuests()
     end)
 
     self.hint = createText(self.sidebarPanel, "GameFontHighlightSmall", ui.hint, "BOTTOMLEFT", "BOTTOMLEFT", 15, 17)
@@ -781,6 +823,19 @@ function WritProfessionAuctionTabMixin:OnLoad()
     updateFilterVisibility()
 
     self.writSectionHeader = createSectionHeader(self.listContent, ui.writSection)
+    self.hideCompletedCheckbox = CreateFrame("CheckButton", nil, self.writSectionHeader, "UICheckButtonTemplate")
+    self.hideCompletedCheckbox:SetSize(20, 20)
+    self.hideCompletedCheckbox:SetPoint("RIGHT", self.writSectionHeader, "RIGHT", -8, 0)
+    self.hideCompletedCheckbox:SetScript("OnClick", function(checkbox)
+        self.hideCompleted = checkbox:GetChecked() and true or false
+        self:UpdateItems(true)
+    end)
+    self.hideCompletedLabel = self.writSectionHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    self.hideCompletedLabel:SetPoint("RIGHT", self.hideCompletedCheckbox, "LEFT", -4, 0)
+    self.hideCompletedLabel:SetText(ui.hideCompleted)
+    self.hideCompletedLabel:SetTextColor(0.90, 0.84, 0.71)
+    self.hideCompletedLabel:SetShadowColor(0, 0, 0, 0.9)
+    self.hideCompletedLabel:SetShadowOffset(1, -1)
     self.crateSectionHeader = createSectionHeader(self.listContent, ui.crateSection)
 
     self.count = createText(self.mainPanel, "GameFontHighlightSmall", "", "BOTTOMLEFT", "BOTTOMLEFT", 14, 12)
@@ -799,26 +854,63 @@ function WritProfessionAuctionTabMixin:OnLoad()
     self.empty:Hide()
 
     self:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-    self:SetScript("OnEvent", function(frame, _, itemID, success)
-        if frame.pendingRecipeItemID == itemID then
-            local recipeName = getItemName(itemID)
-            if recipeName then
-                frame.pendingRecipeItemID = nil
-                frame:SearchTerms({ recipeName }, 1, itemID)
+    self:RegisterEvent("QUEST_LOG_UPDATE")
+    self:RegisterEvent("QUEST_TURNED_IN")
+    self:SetScript("OnEvent", function(frame, event, itemID, success)
+        if event == "GET_ITEM_INFO_RECEIVED" then
+            if frame.pendingRecipeItemID == itemID then
+                local recipeName = getItemName(itemID)
+                if recipeName then
+                    frame.pendingRecipeItemID = nil
+                    frame:SearchTerms({ recipeName }, 1, itemID)
+                end
             end
-        end
-        frame:OnCrateSearchItemLoaded(itemID, success)
-        if (addon.writs[itemID] or addon.cratesByID[itemID]) and frame:IsShown() then
+            frame:OnCrateSearchItemLoaded(itemID, success)
+            if (addon.writs[itemID] or addon.cratesByID[itemID]) and frame:IsShown() then
+                frame:UpdateItems(true)
+            elseif next(frame.selectedCrateIDs) then
+                frame:UpdateSelectionState()
+            end
+        elseif frame:IsShown() then
+            frame:RefreshCompletedWrits()
             frame:UpdateItems(true)
-        elseif next(frame.selectedCrateIDs) then
-            frame:UpdateSelectionState()
         end
     end)
 
+    self:RefreshCompletedWrits()
     self:UpdateItems(false)
 end
 
+-- Show or hide the writ and crate sections. The checkbox scripts update the
+-- filter layout, so they are reused instead of duplicating that logic.
+function WritProfessionAuctionTabMixin:SetView(showWrits, showCrates)
+    local writScript = self.showWritsCheckbox:GetScript("OnClick")
+    self.showWritsCheckbox:SetChecked(showWrits and true or false)
+    if writScript then
+        writScript(self.showWritsCheckbox)
+    end
+    local crateScript = self.showCratesCheckbox:GetScript("OnClick")
+    self.showCratesCheckbox:SetChecked(showCrates and true or false)
+    if crateScript then
+        crateScript(self.showCratesCheckbox)
+    end
+end
+
+function WritProfessionAuctionTabMixin:RefreshCompletedWrits()
+    local completed = {}
+    local count = 0
+    for _, itemID in ipairs(self.sortedIDs) do
+        if addon.IsWritCompleted(itemID) then
+            completed[itemID] = true
+            count = count + 1
+        end
+    end
+    self.completedIDs = completed
+    self.completedCount = count
+end
+
 function WritProfessionAuctionTabMixin:OnShow()
+    self:RefreshCompletedWrits()
     local itemIDs = {}
     for _, itemID in ipairs(self.sortedIDs) do
         table.insert(itemIDs, itemID)
@@ -854,7 +946,7 @@ end
 
 function WritProfessionAuctionTabMixin:ShowPatchNotes()
     if not self.patchNotes then
-        local popup = createPanel(UIParent, "WritProfessionPatchNotesFrame")
+        local popup = createPanel(UIParent, "WritProfessionPatchNotesFrame" .. (self.frameSuffix or ""))
         popup:SetSize(550, 365)
         popup:SetPoint("CENTER", UIParent, "CENTER", 0, 45)
         popup:SetFrameStrata("DIALOG")
@@ -890,11 +982,196 @@ function WritProfessionAuctionTabMixin:ShowPatchNotes()
         ok:SetScript("OnClick", function() popup:Hide() end)
 
         if UISpecialFrames then
-            table.insert(UISpecialFrames, "WritProfessionPatchNotesFrame")
+            table.insert(UISpecialFrames, "WritProfessionPatchNotesFrame" .. (self.frameSuffix or ""))
         end
         self.patchNotes = popup
     end
     self.patchNotes:Show()
+end
+
+function WritProfessionAuctionTabMixin:ShowSupplyQuests()
+    if not self.supplyFrame then
+        local popup = createPanel(UIParent, "WritProfessionSupplyFrame" .. (self.frameSuffix or ""))
+        popup:SetSize(620, 540)
+        popup:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
+        popup:SetFrameStrata("DIALOG")
+        popup:SetClampedToScreen(true)
+        popup:EnableMouse(true)
+        popup:SetMovable(true)
+        popup:RegisterForDrag("LeftButton")
+        popup:SetScript("OnDragStart", popup.StartMoving)
+        popup:SetScript("OnDragStop", popup.StopMovingOrSizing)
+
+        local title = createText(popup, "GameFontNormalLarge", ui.supplyTitle, "TOPLEFT", "TOPLEFT", 24, -20)
+        title:SetTextColor(1, 0.82, 0.46)
+        createDivider(popup, 22, -49, 22)
+
+        local scroll = CreateFrame("ScrollFrame", nil, popup, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -60)
+        scroll:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -34, 58)
+        local content = CreateFrame("Frame", nil, scroll)
+        content:SetSize(540, 1)
+        scroll:SetScrollChild(content)
+
+        local y = 0
+        local function addLabel(text, font, color, gap)
+            local label = content:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+            label:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
+            label:SetWidth(510)
+            label:SetJustifyH("LEFT")
+            label:SetJustifyV("TOP")
+            label:SetWordWrap(true)
+            label:SetText(text or "")
+            if color then
+                label:SetTextColor(color[1], color[2], color[3])
+                label:SetShadowColor(0, 0, 0, 0.9)
+                label:SetShadowOffset(1, -1)
+            end
+            local height = label:GetStringHeight()
+            if not height or height <= 0 then
+                height = 14 * math.max(1, math.ceil(#(text or "") / 78))
+            end
+            y = y + height + (gap or 4)
+            return label
+        end
+
+        local function addDivider()
+            local line = content:CreateTexture(nil, "ARTWORK")
+            line:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
+            line:SetPoint("TOPRIGHT", content, "TOPRIGHT", -20, -y)
+            line:SetHeight(1)
+            line:SetColorTexture(0.67, 0.46, 0.18, 0.55)
+            y = y + 9
+        end
+
+        local function addMapButton(destination)
+            local button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+            button:SetSize(120, 22)
+            button:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
+            button:SetText(ui.supplyMap)
+            button:SetScript("OnClick", function()
+                self:SetSupplyWaypoint(destination)
+            end)
+            y = y + 28
+        end
+
+        local faction = UnitFactionGroup and UnitFactionGroup("player") or nil
+        local destination = faction == "Horde" and ui.supplyHorde or ui.supplyAlliance
+
+        addLabel(ui.supplyIntro, "GameFontHighlightSmall", { 0.90, 0.84, 0.71 }, 6)
+        addLabel(ui.supplySource, "GameFontHighlightSmall", { 0.90, 0.84, 0.71 }, 6)
+        self.supplyProgressLabel = addLabel("", "GameFontNormal", { 0.66, 0.84, 1 }, 6)
+        addLabel(ui.supplyTotal, "GameFontHighlightSmall", { 0.71, 0.88, 0.54 }, 4)
+        addLabel(ui.supplySealedNote, "GameFontHighlightSmall", { 0.90, 0.84, 0.71 }, 8)
+        addDivider()
+
+        for index, step in ipairs(ui.supplySteps or {}) do
+            addLabel(step.title, "GameFontNormal", { 1, 0.82, 0.46 }, 4)
+            addLabel(step.requirement, "GameFontHighlightSmall", { 0.94, 0.88, 0.74 }, 3)
+            addLabel(step.action, "GameFontHighlightSmall", { 0.94, 0.88, 0.74 }, 3)
+            if index == 1 then
+                self.supplyLabelStatusLabel = addLabel("", "GameFontHighlightSmall", { 1, 0.82, 0.46 }, 4)
+                local markButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+                markButton:SetSize(215, 20)
+                markButton:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
+                markButton:SetScript("OnClick", function()
+                    addon.SetShippingLabelCompleted(not addon.IsShippingLabelCompleted())
+                    self:UpdateSupplyStatus()
+                end)
+                y = y + 26
+                self.supplyLabelButton = markButton
+            elseif index == 2 then
+                self.supplyCrateCountLabel = addLabel("", "GameFontHighlightSmall", { 0.94, 0.88, 0.74 }, 4)
+            end
+            addLabel(ui.supplyTurnIn:format(destination.npc, destination.zone, destination.x, destination.y),
+                "GameFontHighlightSmall", { 0.56, 0.84, 1 }, 4)
+            addMapButton(destination)
+            addLabel(step.reward, "GameFontHighlightSmall", { 0.71, 0.88, 0.54 }, 8)
+            addDivider()
+        end
+
+        addLabel(ui.supplyChoiceTitle, "GameFontNormal", { 1, 0.82, 0.46 }, 4)
+        addLabel(ui.supplyChoiceJourneyman, "GameFontHighlightSmall", { 0.94, 0.88, 0.74 }, 3)
+        addLabel(ui.supplyChoiceExpert, "GameFontHighlightSmall", { 0.94, 0.88, 0.74 }, 3)
+        addLabel(ui.supplyChoiceArtisan, "GameFontHighlightSmall", { 0.94, 0.88, 0.74 }, 8)
+        addLabel(ui.supplyNote, "GameFontHighlightSmall", { 0.90, 0.84, 0.71 }, 5)
+        addLabel(ui.supplyTip, "GameFontHighlightSmall", { 0.71, 0.88, 0.54 }, 8)
+
+        content:SetHeight(math.max(1, y))
+
+        local close = CreateFrame("Button", nil, popup, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -5, -6)
+        local ok = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+        ok:SetSize(135, 28)
+        ok:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -23, 17)
+        ok:SetText(ui.newsClose)
+        ok:SetScript("OnClick", function() popup:Hide() end)
+
+        if UISpecialFrames then
+            table.insert(UISpecialFrames, "WritProfessionSupplyFrame" .. (self.frameSuffix or ""))
+        end
+        self.supplyFrame = popup
+    end
+
+    self.supplyProgressLabel:SetText(ui.supplyProgress:format(self.completedCount or 0, #self.sortedIDs))
+    self:UpdateSupplyStatus()
+
+    self.supplyFrame:Show()
+end
+
+function WritProfessionAuctionTabMixin:UpdateSupplyStatus()
+    if self.supplyLabelStatusLabel then
+        local labelDone = addon.IsShippingLabelCompleted()
+        self.supplyLabelStatusLabel:SetText(labelDone and ui.supplyLabelCompleted or ui.supplyLabelAvailable)
+        if labelDone then
+            self.supplyLabelStatusLabel:SetTextColor(0.45, 0.95, 0.45)
+        else
+            self.supplyLabelStatusLabel:SetTextColor(1, 0.82, 0.46)
+        end
+        if self.supplyLabelButton then
+            self.supplyLabelButton:SetText(labelDone and ui.supplyLabelUnmark or ui.supplyLabelMark)
+        end
+    end
+
+    if self.supplyCrateCountLabel then
+        local sealedCrates = countSealedCrates()
+        if sealedCrates then
+            self.supplyCrateCountLabel:SetText(ui.supplyCratesInBags:format(sealedCrates))
+        end
+    end
+end
+
+function WritProfessionAuctionTabMixin:SetSupplyWaypoint(destination)
+    if not destination then
+        return
+    end
+
+    local x = destination.x / 100
+    local y = destination.y / 100
+    local mapID = destination.mapID
+    local set
+
+    if mapID and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local ok = pcall(function()
+            local point = UiMapPoint.CreateFromCoordinates(mapID, x, y)
+            if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(mapID) then
+                error("waypoint not allowed")
+            end
+            C_Map.SetUserWaypoint(point)
+        end)
+        set = ok
+    end
+
+    if not set and mapID and TomTom and TomTom.AddWaypoint then
+        local ok = pcall(TomTom.AddWaypoint, TomTom, mapID, x, y, { title = destination.zone })
+        set = ok
+    end
+
+    if set then
+        print("Writ Profession: " .. ui.supplyMapSet:format(destination.zone, destination.x, destination.y))
+    else
+        print("Writ Profession: " .. ui.supplyMapFailed:format(destination.zone, destination.x, destination.y))
+    end
 end
 
 function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
@@ -916,7 +1193,8 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
             and matchesContinent
             and matchesRegion
             and (self.reputationFilter == 0 or addon.GetWritReputation(itemID) == self.reputationFilter)
-            and (self.skillFilter == 0 or (recipe and recipe.skill and recipe.skill <= self.skillFilter)) then
+            and (self.skillFilter == 0 or (recipe and recipe.skill and recipe.skill <= self.skillFilter))
+            and (not self.hideCompleted or not self.completedIDs[itemID]) then
             local name = getItemName(itemID)
             if name and (search == "" or name:lower():find(search, 1, true)) or (not name and search == "") then
                 table.insert(filtered, itemID)
@@ -989,8 +1267,15 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
         local recipe = addon.recipeData[itemID]
         row.skill:SetText(recipe and recipe.skill and ((recipe.skillApproximate and "~" or "") .. recipe.skill) or "-")
         row.reputation:SetText("+" .. addon.GetWritReputation(itemID) .. " " .. addon.reputationLabel)
+        local completed = self.completedIDs[itemID] and true or false
+        row.completedMark:SetShown(completed)
+        row.icon:SetDesaturated(completed)
+        row.icon:SetAlpha(completed and 0.55 or 1)
         if name then
             row:Enable()
+            row.name:SetTextColor(completed and 0.58 or 1, completed and 0.72 or 0.88, completed and 0.58 or 0.74)
+            row.skill:SetTextColor(completed and 0.58 or 0.91, completed and 0.68 or 0.75, completed and 0.58 or 0.49)
+            row.reputation:SetTextColor(completed and 0.62 or 0.71, completed and 0.78 or 0.88, completed and 0.62 or 0.54)
         else
             row:Disable()
         end
@@ -998,7 +1283,9 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
         position = position + rowHeight
     end
 
-    if #visibleWrits > 0 then
+    self.hideCompletedCheckbox:SetChecked(self.hideCompleted)
+    local showWritHeader = self.showWrits and (#visibleWrits > 0 or self.hideCompleted)
+    if showWritHeader then
         self.writSectionHeader:ClearAllPoints()
         self.writSectionHeader:SetPoint("TOPLEFT", self.listContent, "TOPLEFT", 0, -position)
         self.writSectionHeader:SetPoint("TOPRIGHT", self.listContent, "TOPRIGHT", 0, -position)
@@ -1121,10 +1408,13 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
         self.crateRows[index]:Hide()
     end
 
+    self.empty:ClearAllPoints()
+    self.empty:SetPoint("TOPLEFT", self.listContent, "TOPLEFT", 12, -(position + 8))
     self.empty:SetShown(#visibleWrits + #visibleCrates == 0)
     self.listContent:SetHeight(math.max(1, position))
     self.list:SetVerticalScroll(oldScroll)
-    self.progress:SetText(ui.progress:format(loaded, #filtered))
+    self.progress:SetText(ui.progress:format(loaded, #filtered) .. "  |  "
+        .. ui.completedCount:format(self.completedCount or 0, #self.sortedIDs))
     self:UpdateSelectionState()
 end
 
@@ -1458,13 +1748,16 @@ function WritProfessionAuctionTabMixin:SearchTerms(names, quantity, itemID)
         return
     end
 
-    local tab = _G.AuctionatorTabs_Shopping
-    local shopping = _G.AuctionatorShoppingFrame
-    if not tab or not shopping or not shopping.DoSearch then
+    local tab = _G.AuctionatorTabs_Shopping or _G.AuctionatorTabs_Buying
+    local shopping = _G.AuctionatorShoppingFrame or _G.AuctionatorBuyingFrame
+    if not shopping or not shopping.DoSearch then
+        print("|cffffd466Writ Profession:|r " .. ui.tabUnavailable)
         return
     end
 
-    tab:Click()
+    if tab then
+        tab:Click()
+    end
     shopping.singleSearch = #terms == 1
     if #terms == 1 then
         shopping.SearchOptions:SetSearchTerm(terms[1])
@@ -1570,3 +1863,101 @@ if Auctionator and Auctionator.Tabs and Auctionator.Tabs.Register then
         tabOrder = 5,
     })
 end
+
+local function printSlash(message)
+    print("|cffffd466Writ Profession:|r " .. message)
+end
+
+local function selectAuctionatorTab(tabName)
+    local button = _G["AuctionatorTabs_" .. tabName]
+    if not button then
+        return false
+    end
+    button:Click()
+    return true
+end
+
+local function isAuctionHouseOpen()
+    if AuctionFrame and AuctionFrame:IsShown() then
+        return true
+    end
+    if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+        return true
+    end
+    return false
+end
+
+local function openWritView(showCrates)
+    local frame = isAuctionHouseOpen() and _G.WritProfessionAuctionFrame
+    if frame then
+        if addon.CloseStandalone then
+            addon.CloseStandalone()
+        end
+        selectAuctionatorTab("WritProfession")
+        frame:SetView(not showCrates, true)
+        return
+    end
+    if addon.OpenStandalone then
+        addon.OpenStandalone(showCrates)
+    else
+        printSlash(ui.standaloneMissing)
+    end
+end
+
+local function openGuide()
+    local frame = _G.WritProfessionAuctionFrame
+    if not frame and addon.OpenStandalone then
+        addon.OpenStandalone(false)
+        frame = _G.WritProfessionStandaloneContent
+    end
+    if frame and frame.ShowSupplyQuests then
+        frame:ShowSupplyQuests()
+    else
+        printSlash(ui.tabUnavailable)
+    end
+end
+
+local function onSlashCommand(message)
+    local command = string.lower((message or ""):match("^%s*(.-)%s*$") or "")
+    if command == "crates" or command == "caixotes" then
+        openWritView(true)
+    elseif command == "guide" or command == "guia" or command == "supply" or command == "suprimentos" then
+        openGuide()
+    elseif command == "ah" or command == "leilao" then
+        if not isAuctionHouseOpen() then
+            printSlash(ui.openHouseFirst)
+        elseif not selectAuctionatorTab("WritProfession") then
+            printSlash(ui.tabUnavailable)
+        end
+    elseif command == "standalone" or command == "janela" then
+        if addon.OpenStandalone then
+            addon.OpenStandalone(false)
+        end
+    elseif command == "help" or command == "ajuda" then
+        printSlash(ui.slashHelp)
+    elseif command == "debug" then
+        local version
+        if C_AddOns and C_AddOns.GetAddOnMetadata then
+            version = C_AddOns.GetAddOnMetadata("WritProfession", "Version")
+        end
+        if not version and GetAddOnMetadata then
+            version = GetAddOnMetadata("WritProfession", "Version")
+        end
+        printSlash(("v%s | window=%s | tab=%s | auctionator=%s"):format(
+            tostring(version or "?"),
+            tostring(addon.OpenStandalone ~= nil),
+            tostring(_G.WritProfessionAuctionFrame ~= nil),
+            tostring(Auctionator ~= nil)))
+    elseif command == "" then
+        openWritView(false)
+    else
+        printSlash(ui.slashHelp)
+    end
+end
+
+SLASH_WRITPROFESSION1 = "/writp"
+SLASH_WRITPROFESSION2 = "/writprof"
+SLASH_WRITPROFESSION3 = "/writ"
+SLASH_WRITPROFESSION4 = "/wprof"
+SLASH_WRITPROFESSION5 = "/writprofissao"
+SlashCmdList["WRITPROFESSION"] = onSlashCommand

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.5.3 - 2026-12-09
+
+- Updates writ rewards for the December 8 hotfix: Journeyman now gives 175 reputation and up to 1 gold, Expert gives 225 and up to 2 gold 50 silver at level 20, and Artisan gives 300 and up to 6 gold at level 35.
+- Treats Craftsman's Writs as one-time quests. Completed writs are marked with a green check, dimmed, counted in the footer, and can be hidden with the new **Hide completed** toggle.
+- Adds a **Supply quests** guide covering Shipping Label, You're Hired! and Special Deliveries, with prerequisites, requirements, turn-in NPC, zone, coordinates, a **Set waypoint** button, rewards in reputation, Merchant's Favor and gold, retroactive progress and reward-choice advice.
+- Adds a **standalone window**: `/writp` opens the writ interface anywhere, without the Auction House. It reuses the same filters, writ and crate lists, completion markers and supply guide. Searches still use the Auction House; when it is open, `/writp` selects the integrated tab instead. `/writp crates` opens the crate view, `/writp ah` forces the Auction House tab, and `/writp guide` opens the supply guide. `/writprof`, `/writ` and `/wprof` also work. **`/wp` is not used** because WaypointUI already binds it and swallows the command.
+- Shows the Merchant's Favor reward for every Waylaid Crate in its tooltip, plus the crate tier and a reminder to hand it to your faction's trade representative; crates whose payout is still unknown now say so instead of hiding the Favor line.
+- Also reads writ and crate data from tooltips built by bag and auction addons that skip the modern tooltip pipeline, so the extra lines no longer depend on a single hook.
+- Fixes **Pesquisar** in the standalone window while the Auction House is open: it now keeps the window open and runs the search in Auctionator's Shopping tab behind it, instead of showing the "open the Auction House" warning. A chat line reminds you to move or close the window to see the results. The open-house check also recognises the modern auction frame.
+- Guards the extra tooltip hook: this client's tooltip frame rejects `OnTooltipSetItem`, so the hook is now optional and can no longer interrupt loading.
+- Shipping Label status in the supply guide now also uses `GetQuestsCompleted` and a **Mark Shipping Label as completed** button (per character), because the flag APIs were reporting a finished turn-in as not completed.
+- Left-clicking a writ now selects it and searches it exactly like ticking its checkbox and pressing **Search**: the writ name plus its crafted item and recipe names.
+- Adds a key binding under **Writ Profession** to open or close the standalone window.
+- Shows the new coin-pouch reward, required level and completion state in writ and crafted-item tooltips.
+- Confirms the last two turn-in destinations, so all 150 writs now show an NPC or object, zone and coordinates: Tranquil Mechanical Yeti at Umi Rumplesnicker in Everlook, Winterspring, and Cenarion Herb Bag at Noruu in Dae'gun, Mount Hyjal.
+- Reflects the client fixes for writ destinations on the map, the corrected crate tier for Wool Cloth, Silk Cloth, Mageweave Cloth, Runecloth and Golden Power Cores, and the slightly higher writ distribution.
+- Updates English and Portuguese release notes and adds `docs/SUPPLY_QUESTS.md`.
+
 ## 1.1.5.2 - 2026-12-05
 
 - Fixes the region filter's `+` and `-` buttons being hidden behind the region dropdown on the Auction House tab. Region fields now step past the full dropdown frame and the buttons draw above it.
