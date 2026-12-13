@@ -1,0 +1,8 @@
+Writ Profession 1.0.2 Release for WoW Forever 1.60.1
+
+- Added checkboxes to select individual writs or all writs visible under the current filters.
+- Preserves selected writs when changing filters.
+- Searches selected writs together with their required crafted items and purchasable recipe items through Auctionator Shopping, removing duplicate terms.
+- Updated the What's New notice to explain the new search workflow.
+
+Includes the existing catalog of 150 writs, 107 known delivery locations, profession and crafting filters, and optional Auctionator integration.

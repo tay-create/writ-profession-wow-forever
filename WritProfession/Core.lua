@@ -334,7 +334,7 @@ updateNoticeFrame:SetScript("OnEvent", function(self)
     if not version and GetAddOnMetadata then
         version = GetAddOnMetadata("WritProfession", "Version")
     end
-    version = version or "1.1.5.3"
+    version = version or "1.2.0"
 
     local ui = addon.uiText
     if WritProfessionSettings.lastSeenChatVersion ~= version then

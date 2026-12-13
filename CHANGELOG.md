@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 - 2026-12-13
+
+- Remembers the writ browser state between sessions: profession, reputation, skill, continent and region filters, crate filters, sort order, visible sections, and the selected writs and crates.
+- The search box now also matches the crafted item, the recipe name, the turn-in NPC and zone, and crate materials, not only the writ name.
+- New sort button cycles the writ list between default, name, crafting skill, reputation and coin reward.
+- New selected-items summary under the list: selected count, total reputation, Merchant's Favor and coin reward.
+
 ## 1.1.5.3 - 2026-12-09
 
 - Updates writ rewards for the December 8 hotfix: Journeyman now gives 175 reputation and up to 1 gold, Expert gives 225 and up to 2 gold 50 silver at level 20, and Artisan gives 300 and up to 6 gold at level 35.

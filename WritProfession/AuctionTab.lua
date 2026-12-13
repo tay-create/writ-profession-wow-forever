@@ -17,6 +17,17 @@ local continentLabels = {
     kalimdor = ui.continentKalimdor,
     easternKingdoms = ui.continentEasternKingdoms,
 }
+local sortModes = { "default", "name", "skill", "reputation", "money" }
+local function sortModeLabel(mode)
+    local labels = {
+        default = ui.sortDefault,
+        name = ui.sortName,
+        skill = ui.sortSkill,
+        reputation = ui.sortReputation,
+        money = ui.sortMoney,
+    }
+    return labels[mode] or mode
+end
 local zoneContinents = {
     ["Alterac Mountains"] = "easternKingdoms",
     ["Arathi Highlands"] = "easternKingdoms",
@@ -223,12 +234,12 @@ end
 
 local function getAddonVersion()
     if C_AddOns and C_AddOns.GetAddOnMetadata then
-        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.1.5.3"
+        return C_AddOns.GetAddOnMetadata("WritProfession", "Version") or "1.2.0"
     end
     if GetAddOnMetadata then
-        return GetAddOnMetadata("WritProfession", "Version") or "1.1.5.3"
+        return GetAddOnMetadata("WritProfession", "Version") or "1.2.0"
     end
-    return "1.1.5.3"
+    return "1.2.0"
 end
 
 local function createRow(parent, frame)
@@ -407,21 +418,33 @@ local function createSectionHeader(parent, text)
 end
 
 function WritProfessionAuctionTabMixin:OnLoad()
-    self.profession = 0
-    self.reputationFilter = 0
-    self.skillFilter = 0
-    self.continentFilter = "all"
+    local browser = addon.GetBrowserSettings()
+    local writSaved = browser.writ
+    local crateSaved = browser.crate
+    self.profession = tonumber(writSaved.profession) or 0
+    self.reputationFilter = tonumber(writSaved.reputation) or 0
+    self.skillFilter = tonumber(writSaved.skill) or 0
+    self.continentFilter = writSaved.continent or "all"
     self.regionSlots = {}
-    self.category = "all"
-    self.tier = "all"
-    self.moneyFilter = "all"
-    self.hideCompleted = false
-    self.showWrits = true
-    self.showCrates = true
+    self.category = writSaved.category or "all"
+    self.tier = writSaved.tier or "all"
+    self.moneyFilter = writSaved.money or "all"
+    self.hideCompleted = writSaved.hideCompleted and true or false
+    self.showWrits = writSaved.showWrits ~= false
+    self.showCrates = writSaved.showCrates ~= false
+    self.sortMode = writSaved.sortMode or "default"
     self.sortedIDs = {}
     self.sortedCrates = {}
     self.selectedIDs = {}
+    for itemID in pairs(writSaved.selected or {}) do
+        if addon.writs[itemID] then
+            self.selectedIDs[itemID] = true
+        end
+    end
     self.selectedCrateIDs = {}
+    for itemID in pairs(crateSaved.selected or {}) do
+        self.selectedCrateIDs[itemID] = true
+    end
     self.completedIDs = {}
     self.completedCount = 0
     self.rows = {}
@@ -525,7 +548,7 @@ function WritProfessionAuctionTabMixin:OnLoad()
     self.searchBox:SetAutoFocus(false)
     self.searchBox:SetHeight(23)
     self.searchBox:SetPoint("TOPLEFT", self, "TOPLEFT", 221, -38)
-    self.searchBox:SetPoint("TOPRIGHT", self, "TOPRIGHT", -24, -38)
+    self.searchBox:SetPoint("TOPRIGHT", self, "TOPRIGHT", -176, -38)
     self.searchBox:SetScript("OnEscapePressed", function(box)
         box:ClearFocus()
     end)
@@ -535,6 +558,21 @@ function WritProfessionAuctionTabMixin:OnLoad()
     self.searchBox:SetScript("OnTextChanged", function()
         self:UpdateItems(false)
     end)
+
+    self.sortButton = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+    self.sortButton:SetSize(144, 23)
+    self.sortButton:SetPoint("TOPRIGHT", self, "TOPRIGHT", -24, -38)
+    self.sortButton:SetScript("OnClick", function()
+        self:CycleSortMode()
+    end)
+    self.sortButton:SetScript("OnEnter", function(button)
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ui.sortTooltip, 1, 0.82, 0)
+    end)
+    self.sortButton:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
     local updateFilterVisibility
 
     self.reputationLabel = createText(self.mainPanel, "GameFontNormalSmall", ui.reputationFilter, "TOPLEFT", "TOPLEFT", 17, -65)
@@ -820,6 +858,23 @@ function WritProfessionAuctionTabMixin:OnLoad()
         "TOPLEFT", "TOPLEFT", 338, -141)
     setReadableText(self.showCratesLabel, 0.90, 0.84, 0.71)
 
+    self.showWritsCheckbox:SetChecked(self.showWrits)
+    self.showCratesCheckbox:SetChecked(self.showCrates)
+
+    -- Restore the region filters once every control exists.
+    if self.continentFilter ~= "all" then
+        updateRegionChoices(self.continentFilter)
+        for index, value in ipairs(writSaved.regions or {}) do
+            while #self.regionSlots < index do
+                addRegionSlot()
+            end
+            local slot = self.regionSlots[index]
+            slot.value = value
+            UIDropDownMenu_SetSelectedValue(slot.dropdown, value)
+            UIDropDownMenu_SetText(slot.dropdown, value == "all" and ui.regionAll or value)
+        end
+    end
+
     updateFilterVisibility()
 
     self.writSectionHeader = createSectionHeader(self.listContent, ui.writSection)
@@ -842,6 +897,8 @@ function WritProfessionAuctionTabMixin:OnLoad()
     setReadableText(self.count, 0.90, 0.84, 0.71)
     self.progress = createText(self.mainPanel, "GameFontHighlightSmall", "", "BOTTOMLEFT", "BOTTOMLEFT", 14, 29)
     setReadableText(self.progress, 0.90, 0.84, 0.71)
+    self.summary = createText(self.mainPanel, "GameFontHighlightSmall", "", "BOTTOMLEFT", "BOTTOMLEFT", 14, 46)
+    setReadableText(self.summary, 1, 0.82, 0.46)
     self.searchButton = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
     self.searchButton:SetSize(205, 29)
     self.searchButton:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -19, 16)
@@ -1174,6 +1231,35 @@ function WritProfessionAuctionTabMixin:SetSupplyWaypoint(destination)
     end
 end
 
+local function writMatchesSearch(itemID, name, search)
+    if search == "" then
+        return true
+    end
+    local recipe = addon.recipeData[itemID]
+    local delivery = addon.deliveryData[itemID]
+    local parts = { name or "" }
+    if recipe then
+        parts[#parts + 1] = recipe.name or ""
+        parts[#parts + 1] = recipe.recipeName or ""
+    end
+    if delivery then
+        parts[#parts + 1] = delivery.npc or ""
+        parts[#parts + 1] = delivery.zone or ""
+    end
+    return table.concat(parts, " "):lower():find(search, 1, true) ~= nil
+end
+
+local function crateMatchesSearch(crate, name, search)
+    if search == "" then
+        return true
+    end
+    local parts = { name or "" }
+    for _, materialID in ipairs(crate.materials or {}) do
+        parts[#parts + 1] = getItemName(materialID) or ""
+    end
+    return table.concat(parts, " "):lower():find(search, 1, true) ~= nil
+end
+
 function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
     local oldScroll = keepScroll and self.list:GetVerticalScroll() or 0
     local search = self.searchBox:GetText():lower()
@@ -1196,7 +1282,7 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
             and (self.skillFilter == 0 or (recipe and recipe.skill and recipe.skill <= self.skillFilter))
             and (not self.hideCompleted or not self.completedIDs[itemID]) then
             local name = getItemName(itemID)
-            if name and (search == "" or name:lower():find(search, 1, true)) or (not name and search == "") then
+            if writMatchesSearch(itemID, name, search) then
                 table.insert(filtered, itemID)
                 if name then
                     loaded = loaded + 1
@@ -1214,10 +1300,34 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
             or (self.moneyFilter == "over10" and crate.moneyCopper and crate.moneyCopper > 1000)
         if matchesCategory and matchesTier and matchesMoney then
             local name = getItemName(crate.itemID)
-            if (name and (search == "" or name:lower():find(search, 1, true))) or (not name and search == "") then
+            if crateMatchesSearch(crate, name, search) then
                 table.insert(filteredCrates, crate)
             end
         end
+    end
+
+    -- Sort the writ list (within the zone groups when they are shown).
+    if self.sortMode and self.sortMode ~= "default" then
+        local function sortValue(itemID)
+            if self.sortMode == "name" then
+                return (getItemName(itemID) or ""):lower()
+            elseif self.sortMode == "skill" then
+                local recipe = addon.recipeData[itemID]
+                return recipe and recipe.skill or 0
+            elseif self.sortMode == "reputation" then
+                return addon.GetWritReputation(itemID) or 0
+            elseif self.sortMode == "money" then
+                return addon.GetWritMoney(itemID) or 0
+            end
+            return itemID
+        end
+        table.sort(filtered, function(left, right)
+            local a, b = sortValue(left), sortValue(right)
+            if a ~= b then
+                return a < b
+            end
+            return left < right
+        end)
     end
 
     self.filteredIDs = filtered
@@ -1415,7 +1525,54 @@ function WritProfessionAuctionTabMixin:UpdateItems(keepScroll)
     self.list:SetVerticalScroll(oldScroll)
     self.progress:SetText(ui.progress:format(loaded, #filtered) .. "  |  "
         .. ui.completedCount:format(self.completedCount or 0, #self.sortedIDs))
+    if self.sortButton then
+        self.sortButton:SetText(ui.sortLabel:format(sortModeLabel(self.sortMode)))
+    end
     self:UpdateSelectionState()
+    self:SaveBrowserState()
+end
+
+function WritProfessionAuctionTabMixin:CycleSortMode()
+    local nextMode = "default"
+    for index, mode in ipairs(sortModes) do
+        if mode == self.sortMode then
+            nextMode = sortModes[index % #sortModes + 1]
+            break
+        end
+    end
+    self.sortMode = nextMode
+    self:UpdateItems(true)
+end
+
+function WritProfessionAuctionTabMixin:SaveBrowserState()
+    if not self.searchBox then
+        return
+    end
+    local browser = addon.GetBrowserSettings()
+    local writ = browser.writ
+    writ.profession = self.profession
+    writ.reputation = self.reputationFilter
+    writ.skill = self.skillFilter
+    writ.continent = self.continentFilter
+    writ.category = self.category
+    writ.tier = self.tier
+    writ.money = self.moneyFilter
+    writ.hideCompleted = self.hideCompleted and true or false
+    writ.showWrits = self.showWrits and true or false
+    writ.showCrates = self.showCrates and true or false
+    writ.sortMode = self.sortMode
+    writ.regions = {}
+    for _, slot in ipairs(self.regionSlots) do
+        table.insert(writ.regions, slot.value or "all")
+    end
+    writ.selected = {}
+    for itemID in pairs(self.selectedIDs) do
+        writ.selected[itemID] = true
+    end
+    browser.crate.selected = {}
+    for itemID in pairs(self.selectedCrateIDs) do
+        browser.crate.selected[itemID] = true
+    end
 end
 
 function WritProfessionAuctionTabMixin:RequestRelatedItemNames(itemID)
@@ -1492,6 +1649,24 @@ function WritProfessionAuctionTabMixin:UpdateSelectionState()
         if self.selectedIDs[itemID] then
             visibleSelected = visibleSelected + 1
         end
+    end
+
+    local reputation, money, favor = 0, 0, 0
+    for _, itemID in ipairs(self.sortedIDs) do
+        if self.selectedIDs[itemID] then
+            reputation = reputation + (addon.GetWritReputation(itemID) or 0)
+            money = money + (addon.GetWritMoney(itemID) or 0)
+        end
+    end
+    for _, crate in ipairs(self.sortedCrates) do
+        if self.selectedCrateIDs[crate.itemID] then
+            favor = favor + (crate.favor or 0)
+            money = money + (crate.moneyCopper or 0)
+        end
+    end
+    if self.summary then
+        self.summary:SetText(ui.selectedSummary:format(selectedCount, reputation, favor,
+            addon.GetCoinTextureString(money)))
     end
     for _, row in ipairs(self.rows) do
         if row:IsShown() then

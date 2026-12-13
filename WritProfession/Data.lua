@@ -121,6 +121,26 @@ function addon.GetCharacterSettings()
     return data
 end
 
+-- Browser preferences (filters, sort order, selections) shared by the tabs.
+-- Stored account-wide so the writ list looks the same on every character.
+function addon.GetBrowserSettings()
+    if type(WritProfessionSettings) ~= "table" then
+        WritProfessionSettings = {}
+    end
+    local browser = WritProfessionSettings.browser
+    if type(browser) ~= "table" then
+        browser = {}
+        WritProfessionSettings.browser = browser
+    end
+    if type(browser.writ) ~= "table" then
+        browser.writ = {}
+    end
+    if type(browser.crate) ~= "table" then
+        browser.crate = {}
+    end
+    return browser
+end
+
 -- Shipping Label (98247 Alliance / 98248 Horde) is sometimes not flagged as
 -- completed by the flag APIs on this client, so the guide also accepts a
 -- manual mark the player can toggle.

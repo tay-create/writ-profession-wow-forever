@@ -1,0 +1,19 @@
+CurseForge Project setup
+
+Game = World of Warcraft
+Project Name = Writ Profession
+Class = Addons
+Main Category = Professions
+Additional Category = Auction & Economy
+Summary = Browse Craftsman's Writs by profession, skill and reputation in WoW Forever, with Auctionator searches and turn-in details.
+Description = CurseForge-description.md
+Logo = WritProfession-icon.png (512 x 512 original graphic)
+License = All Rights Reserved
+Game Version = Forever 1.60.1
+ZIP = WritProfession-1.0.2.zip
+Display Name = Writ Profession 1.0.2 - WoW Forever
+Release Type = Release
+Dependency = Auctionator is OPTIONAL. Do not mark it Required.
+Changelog = CurseForge-changelog.txt
+Screenshots = addon 1.png and addon 2.png
+Screenshots note = In-game screenshots supplied by the author for the release.
